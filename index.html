@@ -223,6 +223,33 @@ tr:hover td{background:var(--g50)}
   gap:5px;letter-spacing:0.5px;
 }
 
+
+/* ---- ข้อมูลรถ: ภาษี/พรบ./ประกัน/เช็คระยะ ---- */
+.mt-badges{display:flex;flex-direction:column;gap:4px;margin:6px 0 2px}
+.mt-pill{font-size:12px;font-weight:600;line-height:1.35;border-radius:8px;padding:4px 8px;text-align:left}
+.mt-pill.mt-soon{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
+.mt-pill.mt-over{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+.mt-pill.mt-ok{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.mt-pill.mt-none{background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb}
+.mt-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.mt-chip{font-size:13px;font-weight:700;border-radius:999px;padding:5px 12px}
+.mt-card{border:1.5px solid var(--g200);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.mt-card.mt-card-over{border-color:#ef4444;background:#fffafa}
+.mt-card.mt-card-soon{border-color:#f59e0b;background:#fffdf5}
+.mt-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
+.mt-plate{font-size:17px;font-weight:800}
+.mt-tag{font-size:11.5px;color:var(--g600);margin-left:6px}
+.mt-mile{font-size:12.5px;color:var(--g600)}
+.mt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--g100);font-size:13.5px}
+.mt-row .mt-lbl{font-weight:700;min-width:92px}
+.mt-row .mt-val{flex:1;min-width:110px;color:var(--g800)}
+.mt-svc{border-top:1px solid var(--g100);padding-top:8px;margin-top:2px;font-size:13.5px}
+.mt-bar{position:relative;height:9px;border-radius:6px;background:#e5e7eb;margin:4px 0 2px}
+.mt-fill{display:block;height:100%;border-radius:6px;background:#22c55e}
+.mt-fill.mt-soon{background:#f59e0b}.mt-fill.mt-over{background:#ef4444}
+.mt-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#6b7280;opacity:.55}
+.mt-barlbl{display:flex;justify-content:space-between;font-size:12px;color:var(--g600)}
+.mt-note{font-size:12px;color:var(--g600);margin-top:6px;line-height:1.5}
 </style>
   <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -773,6 +800,16 @@ tr:hover td{background:var(--g50)}
         <div id="fc-list-settings"></div>
       </div>
 
+      <div class="settings-section" id="car-maint-section">
+        <h3>🚗 ข้อมูลรถ — ภาษี • พรบ. • ประกันภัย • เช็คระยะ</h3>
+        <div style="font-size:13px;color:var(--g600);margin-bottom:10px;line-height:1.6">
+          เตือนล่วงหน้า <b>3 เดือน</b> ก่อนครบกำหนดภาษี / พรบ. / ประกันภัย<br>
+          เช็คระยะ: ครบที่ <b>10,000 กม. หรือ 180 วัน</b> (อย่างใดอย่างหนึ่งถึงก่อน) — เตือนเมื่อใช้ไป 9,000 กม. หรือ 150 วัน
+        </div>
+        <div id="car-maint-summary"></div>
+        <div id="car-maint-list"></div>
+      </div>
+
       <div class="settings-section full-only">
         <h3>🚗 จัดการรถ</h3>
         <div style="display:flex;gap:8px;margin-bottom:11px;flex-wrap:wrap;align-items:center">
@@ -1154,7 +1191,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261126-002'; // Force reload version
+const APP_VERSION = '20261209-001'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -2087,7 +2124,7 @@ function renderCars(){
     }
     const mileageInfo=car.mileage!=null?`<div style="font-size:12px;color:var(--g600);margin-top:4px">🛣️ เลขไมล์ล่าสุด: ${Number(car.mileage).toLocaleString('th-TH')} กม.</div>`:'';
     const serviceBadge=car.accident===true?`<div class="car-service-badge" style="background:#fee2e2;color:#b91c1c">💥 รถเกิดอุบัติเหตุ (งดจอง)</div>`:carHasOpenAccident(car)?`<div class="car-service-badge" style="background:#fee2e2;color:#b91c1c">💥 มีบันทึกอุบัติเหตุ</div>`:(car.inService===true?`<div class="car-service-badge">🔧 รถเข้าเช็คระยะ/ซ่อม</div>`:'');
-    div.innerHTML=`<div class="car-icon">🚗</div><div class="car-plate">${car.plate}</div><span class="car-status ${stClass(st)}">${stLabel(st)}</span>${serviceBadge}${mileageInfo}${bkInfo}<div style="font-size:11px;color:var(--g400);margin-top:6px">กดเพื่อจอง</div>`;
+    div.innerHTML=`<div class="car-icon">🚗</div><div class="car-plate">${car.plate}</div><span class="car-status ${stClass(st)}">${stLabel(st)}</span>${serviceBadge}${mileageInfo}${maintBadgeHtml(car)}${bkInfo}<div style="font-size:11px;color:var(--g400);margin-top:6px">กดเพื่อจอง</div>`;
     div.onclick=(!carBlocked(car))?()=>selectCar(car.id):null;
     // แยกใส่ grid ตามสาขา (ระยอง/ปลวกแดง) และ flag testDrive
     const isPD = carBranch(car)==='PD';
@@ -2099,6 +2136,7 @@ function renderCars(){
     if(g && !g.children.length) g.innerHTML='<div style="grid-column:1/-1;font-size:13px;color:var(--g400)">ยังไม่มีรถในกลุ่มนี้</div>';
   });
   document.getElementById('overdue-banner').style.display=hasOverdue?'block':'none';
+  try{ const _sp=document.getElementById('page-settings'); if(_sp && _sp.classList.contains('active')) renderCarMaint(); }catch(e){}
 }
 
 // ---- แผนก: เลือกหมวดหลัก → ดร็อปดาวน์รายชื่อแผนก ----
@@ -3165,6 +3203,172 @@ async function submitGuardAck(){
   }
 }
 
+// ---- ข้อมูลรถ: ภาษี / พรบ. / ประกันภัย / เช็คระยะ + แจ้งเตือน ----
+// เก็บใน car.maint = {taxDue, actDue, insDue (YYYY-MM-DD), svcDate (YYYY-MM-DD), svcKm, updatedAt, updatedBy}
+// ภาษี/พรบ./ประกัน: เตือนล่วงหน้า 3 เดือน, เลยกำหนด = แดง
+// เช็คระยะ: ครบเมื่อ 10,000 กม. หรือ 180 วัน (อย่างใดถึงก่อน) — เตือนที่ 9,000 กม. หรือ 150 วัน, เลยแล้วขึ้น "รถเลยกำหนดเช็คระยะ"
+const MAINT_DOC_WARN_MONTHS = 3;
+const MAINT_SVC_KM = 10000, MAINT_SVC_WARN_KM = 9000;
+const MAINT_SVC_DAYS = 180, MAINT_SVC_WARN_DAYS = 150;
+const MAINT_DOCS = [
+  {key:'taxDue', label:'ภาษี',      icon:'🧾'},
+  {key:'actDue', label:'พรบ.',      icon:'🛡️'},
+  {key:'insDue', label:'ประกันภัย', icon:'📄'}
+];
+const _MT_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+function _mEsc(x){ return String(x==null?'':x).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function _mN(n){ return Number(n).toLocaleString('th-TH'); }
+function _mParse(s){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||'')); if(!m) return null; const d=new Date(+m[1],+m[2]-1,+m[3]); return (isNaN(d)||d.getDate()!==+m[3])?null:d; }
+function _mToday(){ const t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+function _mDiffDays(a,b){ return Math.round((b-a)/86400000); }          // b - a (วัน)
+function _mFmt(s){ const d=_mParse(s); return d ? d.getDate()+' '+_MT_MONTHS[d.getMonth()]+' '+String(d.getFullYear()+543).slice(-2) : '-'; }
+function _mIso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _mWarnStart(due){                                              // วันที่เริ่มเตือน = ครบกำหนด ลบ 3 เดือน (ปฏิทิน; วันที่เกินเดือนปลายทางใช้วันสุดท้ายของเดือน)
+  const first = new Date(due.getFullYear(), due.getMonth()-MAINT_DOC_WARN_MONTHS, 1);
+  const last = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
+  return new Date(first.getFullYear(), first.getMonth(), Math.min(due.getDate(), last));
+}
+function carDocStatus(dueStr){
+  const due=_mParse(dueStr); if(!due) return null;
+  const today=_mToday(), days=_mDiffDays(today, due);                    // บวก = อีก N วัน, ลบ = เลยมาแล้ว N วัน
+  if(days<0) return {level:'over', days, due:dueStr};
+  if(today>=_mWarnStart(due)) return {level:'soon', days, due:dueStr};
+  return {level:'ok', days, due:dueStr};
+}
+function carServiceStatus(car){
+  const m=(car&&car.maint)||{}, d0=_mParse(m.svcDate);
+  const hasKm = m.svcKm!=null && m.svcKm!=='' && !isNaN(Number(m.svcKm));
+  const cur = (car && car.mileage!=null && !isNaN(Number(car.mileage))) ? Number(car.mileage) : null;
+  const out = {level:'none', km:null, days:null, kmBad:false};
+  if(d0){ const used=_mDiffDays(d0,_mToday()); out.days={used, left:MAINT_SVC_DAYS-used, level: used>MAINT_SVC_DAYS?'over':(used>=MAINT_SVC_WARN_DAYS?'soon':'ok')}; }
+  if(hasKm && cur!=null){
+    const used=cur-Number(m.svcKm);
+    if(used>=0) out.km={used, left:MAINT_SVC_KM-used, level: used>MAINT_SVC_KM?'over':(used>=MAINT_SVC_WARN_KM?'soon':'ok')};
+    else out.kmBad=true;                                                 // ไมล์ปัจจุบันน้อยกว่าไมล์ตอนเช็คระยะ → ข้อมูลน่าจะผิด
+  }
+  const rank={ok:1,soon:2,over:3}, lv=[out.days&&out.days.level, out.km&&out.km.level].filter(Boolean);
+  if(lv.length) out.level = lv.reduce((a,b)=>rank[b]>rank[a]?b:a);
+  return out;
+}
+function _mLeft(n,unit){ return n<=0 ? 'ถึงกำหนดแล้ว' : 'เหลืออีก '+_mN(n)+' '+unit; }
+function carMaintIssues(car){
+  const m=(car&&car.maint)||{}, out=[];
+  MAINT_DOCS.forEach(d=>{
+    const st=carDocStatus(m[d.key]); if(!st || st.level==='ok') return;
+    out.push({level:st.level, icon:d.icon, text: st.level==='over' ? d.label+' เลยกำหนด '+Math.abs(st.days)+' วัน' : (st.days===0 ? d.label+' ครบกำหนดวันนี้' : d.label+' ครบกำหนดอีก '+st.days+' วัน')});
+  });
+  const sv=carServiceStatus(car);
+  if(sv.level==='over'){
+    const why=[]; if(sv.km&&sv.km.level==='over') why.push('ใช้ไป '+_mN(sv.km.used)+' กม.'); if(sv.days&&sv.days.level==='over') why.push('ผ่านมา '+sv.days.used+' วัน');
+    out.push({level:'over', icon:'🔧', text:'รถเลยกำหนดเช็คระยะ'+(why.length?' ('+why.join(' / ')+')':'')});
+  } else if(sv.level==='soon'){
+    const near=[]; if(sv.km&&sv.km.level==='soon') near.push(_mLeft(sv.km.left,'กม.')); if(sv.days&&sv.days.level==='soon') near.push(_mLeft(sv.days.left,'วัน'));
+    out.push({level:'soon', icon:'🔧', text:'ใกล้ถึงกำหนดเช็คระยะ ('+near.join(' / ')+')'});
+  }
+  return out;
+}
+function carMaintOverall(car){
+  const iss=carMaintIssues(car);
+  if(iss.some(i=>i.level==='over')) return 'over';
+  if(iss.length) return 'soon';
+  const m=(car&&car.maint)||{};
+  return (m.taxDue||m.actDue||m.insDue||m.svcDate||m.svcKm!=null) ? 'ok' : 'none';
+}
+function maintBadgeHtml(car){
+  const items=carMaintIssues(car); if(!items.length) return '';
+  return '<div class="mt-badges">'+items.map(i=>'<div class="mt-pill mt-'+i.level+'">'+i.icon+' '+_mEsc(i.text)+'</div>').join('')+'</div>';
+}
+function _mDocRowHtml(d, car){
+  const m=car.maint||{}, st=carDocStatus(m[d.key]);
+  let pill;
+  if(!st) pill='<span class="mt-pill mt-none">ยังไม่ได้กรอก</span>';
+  else if(st.level==='over') pill='<span class="mt-pill mt-over">เลยกำหนด '+Math.abs(st.days)+' วัน</span>';
+  else if(st.level==='soon') pill='<span class="mt-pill mt-soon">'+(st.days===0?'ครบกำหนดวันนี้':'อีก '+st.days+' วัน')+'</span>';
+  else pill='<span class="mt-pill mt-ok">ปกติ (อีก '+_mN(st.days)+' วัน)</span>';
+  return '<div class="mt-row"><span class="mt-lbl">'+d.icon+' '+d.label+'</span><span class="mt-val">'+(st?'ครบกำหนด '+_mFmt(m[d.key]):'-')+'</span>'+pill+'</div>';
+}
+function _mBarHtml(label, used, max, warnAt, level, unit){
+  const pct=Math.max(0,Math.min(100,used/max*100)), tick=warnAt/max*100;
+  return '<div style="margin-top:8px"><div class="mt-barlbl"><span>'+label+'</span><span><b>'+_mN(used)+'</b> / '+_mN(max)+' '+unit+'</span></div>'
+    +'<div class="mt-bar"><i class="mt-fill mt-'+level+'" style="width:'+pct.toFixed(1)+'%"></i><b class="mt-tick" style="left:'+tick.toFixed(1)+'%"></b></div></div>';
+}
+function _mSvcHtml(car){
+  const m=car.maint||{}, sv=carServiceStatus(car), d0=_mParse(m.svcDate);
+  const hasKm = m.svcKm!=null && m.svcKm!=='' && !isNaN(Number(m.svcKm));
+  if(!d0 && !hasKm) return '<div class="mt-svc"><b>🔧 เช็คระยะ</b> <span class="mt-pill mt-none">ยังไม่ได้กรอก</span></div>';
+  let h='<div class="mt-svc"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><b>🔧 เช็คระยะ</b>';
+  h += sv.level==='over' ? '<span class="mt-pill mt-over">รถเลยกำหนดเช็คระยะ</span>' : sv.level==='soon' ? '<span class="mt-pill mt-soon">ใกล้ถึงกำหนด</span>' : sv.level==='ok' ? '<span class="mt-pill mt-ok">ปกติ</span>' : '';
+  h += '</div><div style="margin-top:4px">เข้าเช็คครั้งล่าสุด: <b>'+(d0?_mFmt(m.svcDate):'-')+'</b> · ที่ไมล์ <b>'+(hasKm?_mN(m.svcKm)+' กม.':'-')+'</b></div>';
+  if(sv.km) h += _mBarHtml('ระยะทางที่ใช้ไปหลังเช็คครั้งล่าสุด', sv.km.used, MAINT_SVC_KM, MAINT_SVC_WARN_KM, sv.km.level, 'กม.');
+  else if(sv.kmBad) h += '<div class="mt-note" style="color:#b91c1c">⚠️ ไมล์ปัจจุบันน้อยกว่าไมล์ตอนเช็คระยะ — ตรวจสอบตัวเลขอีกครั้ง</div>';
+  else if(hasKm && car.mileage==null) h += '<div class="mt-note">ยังไม่มีเลขไมล์ปัจจุบันของรถคันนี้ จึงคำนวณระยะทางไม่ได้</div>';
+  if(sv.days) h += _mBarHtml('เวลาที่ผ่านมาหลังเช็คครั้งล่าสุด', Math.max(0,sv.days.used), MAINT_SVC_DAYS, MAINT_SVC_WARN_DAYS, sv.days.level, 'วัน');
+  const dueBits=[]; if(hasKm) dueBits.push('ไมล์ '+_mN(Number(m.svcKm)+MAINT_SVC_KM)+' กม.'); if(d0){ const dd=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+MAINT_SVC_DAYS); dueBits.push('วันที่ '+_mFmt(_mIso(dd))); }
+  h += '<div class="mt-note">ครบกำหนดเช็คระยะถัดไป: <b>'+dueBits.join(' หรือ ')+'</b> (อย่างใดอย่างหนึ่งถึงก่อน)</div></div>';
+  return h;
+}
+function renderCarMaint(){
+  const el=document.getElementById('car-maint-list'), sum=document.getElementById('car-maint-summary'); if(!el) return;
+  const cars=(db.cars||[]).filter(c=>c.active);
+  const order={over:0,soon:1,none:2,ok:3};
+  const rows=cars.map(c=>({c, ov:carMaintOverall(c)})).sort((a,b)=>order[a.ov]-order[b.ov] || String(a.c.plate).localeCompare(String(b.c.plate),'th'));
+  const cnt={over:0,soon:0,ok:0,none:0}; rows.forEach(r=>cnt[r.ov]++);
+  if(sum) sum.innerHTML = cars.length ? '<div class="mt-summary">'
+    +'<span class="mt-chip" style="background:#fee2e2;color:#b91c1c">🔴 เลยกำหนด '+cnt.over+' คัน</span>'
+    +'<span class="mt-chip" style="background:#fef3c7;color:#92400e">🟡 ใกล้ครบกำหนด '+cnt.soon+' คัน</span>'
+    +'<span class="mt-chip" style="background:#dcfce7;color:#166534">🟢 ปกติ '+cnt.ok+' คัน</span>'
+    +(cnt.none?'<span class="mt-chip" style="background:#f3f4f6;color:#6b7280">⚪ ยังไม่กรอกข้อมูล '+cnt.none+' คัน</span>':'')+'</div>' : '';
+  el.innerHTML = rows.map(({c,ov})=>{
+    const m=c.maint||{}, tag=[carBranch(c)==='PD'?'ปลวกแดง':'ระยอง', c.bodyShop?'ศูนย์ซ่อมสี':(c.testDrive?'รถทดลองขับ':'')].filter(Boolean).join(' · ');
+    return '<div class="mt-card mt-card-'+ov+'">'
+      +'<div class="mt-head"><div><span class="mt-plate">🚗 '+_mEsc(c.plate)+'</span><span class="mt-tag">'+_mEsc(tag)+'</span></div>'
+      +'<div class="mt-mile">🛣️ ไมล์ปัจจุบัน '+(c.mileage!=null?_mN(c.mileage)+' กม.':'-')+'</div></div>'
+      +MAINT_DOCS.map(d=>_mDocRowHtml(d,c)).join('')
+      +_mSvcHtml(c)
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">'
+      +'<span class="mt-note" style="margin:0">'+(m.updatedAt?'แก้ไขล่าสุด '+_mEsc(m.updatedBy||'')+' · '+fmt(m.updatedAt):'')+'</span>'
+      +'<button class="btn btn-outline btn-sm full-only" onclick="openCarMaintModal(\''+c.id+'\')">✏️ กรอก/แก้ไขข้อมูล</button></div></div>';
+  }).join('') || '<p style="color:var(--g400);font-size:13px">ยังไม่มีรถ</p>';
+}
+function openCarMaintModal(id){
+  if(!isFullRole()){ alert('เฉพาะแอดมินหลักขึ้นไปที่แก้ไขข้อมูลได้'); return; }
+  const car=(db.cars||[]).find(c=>c.id===id); if(!car) return;
+  const m=car.maint||{};
+  document.getElementById('mt-car-id').value=id;
+  document.getElementById('mt-title').textContent='🚗 '+car.plate+' — ข้อมูลภาษี/พรบ./ประกัน/เช็คระยะ';
+  ['taxDue','actDue','insDue','svcDate'].forEach(k=>{ document.getElementById('mt-'+k).value = m[k]||''; });
+  document.getElementById('mt-svcKm').value = m.svcKm!=null ? m.svcKm : '';
+  document.getElementById('mt-cur-mile').textContent = car.mileage!=null ? _mN(car.mileage)+' กม.' : '-';
+  document.getElementById('mt-err').style.display='none';
+  openModal('modal-car-maint');
+}
+function fillCarMaintToday(){
+  const car=(db.cars||[]).find(c=>c.id===document.getElementById('mt-car-id').value); if(!car) return;
+  document.getElementById('mt-svcDate').value=_mIso(new Date());
+  if(car.mileage!=null) document.getElementById('mt-svcKm').value=car.mileage;
+}
+function saveCarMaint(){
+  if(!isFullRole()){ alert('เฉพาะแอดมินหลักขึ้นไปที่แก้ไขข้อมูลได้'); return; }
+  const car=(db.cars||[]).find(c=>c.id===document.getElementById('mt-car-id').value); if(!car) return;
+  const err=document.getElementById('mt-err'), fail=t=>{ err.textContent=t; err.style.display='flex'; };
+  const m={};
+  for(const k of ['taxDue','actDue','insDue','svcDate']){
+    const v=document.getElementById('mt-'+k).value.trim();
+    if(v){ if(!_mParse(v)) return fail('วันที่ไม่ถูกต้อง'); m[k]=v; }
+  }
+  const kmv=document.getElementById('mt-svcKm').value.trim();
+  if(kmv!==''){ if(!/^\d+$/.test(kmv)) return fail('ไมล์ตอนเช็คระยะต้องเป็นตัวเลขเท่านั้น'); m.svcKm=Number(kmv); }
+  if(m.svcKm!=null && car.mileage!=null && m.svcKm>Number(car.mileage) && !confirm('ไมล์ตอนเช็คระยะ ('+_mN(m.svcKm)+') มากกว่าไมล์ปัจจุบันของรถ ('+_mN(car.mileage)+') — ยืนยันบันทึก?')) return;
+  const ts=new Date().toISOString();
+  m.updatedAt=ts; m.updatedBy=adminName||'แอดมิน';
+  car.maint=m;
+  db._lastSync=ts;
+  try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
+  syncNow();
+  closeModal('modal-car-maint');
+  renderCarMaint(); renderCars();
+}
+
 function renderSettings(){
   document.getElementById('gs-url').value=db.gsUrl||'';
   updateSigCacheSize();
@@ -3184,6 +3388,7 @@ function renderSettings(){
       <button class="btn btn-danger btn-sm" onclick="removeCar('${c.id}')">ลบ</button>
     </div>`).join('')||'<p style="color:var(--g400);font-size:13px">ยังไม่มีรถ</p>';
   renderRetiredCars();
+  renderCarMaint();
   renderAccidents();
   renderAdmins();
   renderPerfReport();
@@ -5106,12 +5311,12 @@ function _getItemKey(item){
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, fuelCards, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, code, accidents} = item;
+    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, code, accidents, maint} = item;
   return JSON.stringify({id, status, returnStep, mileageIn, mileageOut, mileage, returnedBy,
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, code, accidents});
+    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, code, accidents, maint});
 }
 
 function _getChanged(newItems, colName, idField='id'){
@@ -8843,6 +9048,26 @@ function renderPrintPage(p, guardSig){
       <button class="btn btn-gray" onclick="closeModal('modal-bill-received')">ยกเลิก</button>
       <button class="btn btn-outline" style="color:var(--g600)" onclick="confirmBillReceived(false)">❌ ไม่ได้เติม</button>
       <button class="btn btn-success" onclick="confirmBillReceived(true)">✅ รับบิลแล้ว</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ข้อมูลรถ (ภาษี/พรบ./ประกัน/เช็คระยะ) -->
+<div class="modal-overlay" id="modal-car-maint">
+  <div class="modal">
+    <div class="modal-title" id="mt-title">🚗 ข้อมูลรถ</div>
+    <input type="hidden" id="mt-car-id">
+    <div class="form-row"><label>🧾 วันครบกำหนดต่อภาษี</label><input type="date" id="mt-taxDue"></div>
+    <div class="form-row"><label>🛡️ วันครบกำหนดต่อ พรบ.</label><input type="date" id="mt-actDue"></div>
+    <div class="form-row"><label>📄 วันครบกำหนดต่อประกันภัย</label><input type="date" id="mt-insDue"></div>
+    <div style="border-top:1px dashed var(--g200);margin:10px 0 8px;padding-top:8px;font-size:13px;font-weight:700">🔧 เข้าเช็คระยะครั้งล่าสุด</div>
+    <div class="form-row"><label>วันที่เข้าเช็คระยะ</label><input type="date" id="mt-svcDate"></div>
+    <div class="form-row"><label>เลขไมล์ตอนเข้าเช็คระยะ (กม.)</label><input type="number" id="mt-svcKm" inputmode="numeric" min="0" placeholder="เช่น 90000"></div>
+    <div style="font-size:12.5px;color:var(--g600);margin-bottom:8px">ไมล์ปัจจุบันของรถ: <b id="mt-cur-mile">-</b> · <a href="#" onclick="fillCarMaintToday();return false" style="color:var(--primary);font-weight:600">เพิ่งเข้าเช็ควันนี้? ใช้วันนี้ + ไมล์ปัจจุบัน</a></div>
+    <div id="mt-err" class="alert alert-danger" style="display:none;margin-bottom:8px"></div>
+    <div class="modal-actions">
+      <button class="btn btn-gray" onclick="closeModal('modal-car-maint')">ยกเลิก</button>
+      <button class="btn btn-success" onclick="saveCarMaint()">💾 บันทึก</button>
     </div>
   </div>
 </div>
