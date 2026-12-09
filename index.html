@@ -225,7 +225,8 @@ tr:hover td{background:var(--g50)}
 
 
 /* ---- ข้อมูลรถ: ภาษี/พรบ./ประกัน/เช็คระยะ ---- */
-.mt-badges{display:flex;flex-direction:column;gap:4px;margin:6px 0 2px}
+.mt-badges{display:flex;flex-direction:row;flex-wrap:wrap;gap:3px;margin:5px 0 1px}
+.mt-pill.sm{font-size:11px;font-weight:600;line-height:1.25;border-radius:999px;padding:2px 7px;white-space:nowrap}
 .mt-pill{font-size:12px;font-weight:600;line-height:1.35;border-radius:8px;padding:4px 8px;text-align:left}
 .mt-pill.mt-soon{background:#fef3c7;color:#92400e;border:1px solid #fcd34d}
 .mt-pill.mt-over{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
@@ -1191,7 +1192,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261209-001'; // Force reload version
+const APP_VERSION = '20261209-002'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -3255,15 +3256,19 @@ function carMaintIssues(car){
   const m=(car&&car.maint)||{}, out=[];
   MAINT_DOCS.forEach(d=>{
     const st=carDocStatus(m[d.key]); if(!st || st.level==='ok') return;
-    out.push({level:st.level, icon:d.icon, text: st.level==='over' ? d.label+' เลยกำหนด '+Math.abs(st.days)+' วัน' : (st.days===0 ? d.label+' ครบกำหนดวันนี้' : d.label+' ครบกำหนดอีก '+st.days+' วัน')});
+    out.push({level:st.level, icon:d.icon, text: st.level==='over' ? d.label+' เลยกำหนด '+Math.abs(st.days)+' วัน' : (st.days===0 ? d.label+' ครบกำหนดวันนี้' : d.label+' ครบกำหนดอีก '+st.days+' วัน'),
+      short: st.level==='over' ? d.label+' เลย '+Math.abs(st.days)+' วัน' : (st.days===0 ? d.label+' วันนี้' : d.label+' อีก '+st.days+' วัน')});
   });
   const sv=carServiceStatus(car);
   if(sv.level==='over'){
     const why=[]; if(sv.km&&sv.km.level==='over') why.push('ใช้ไป '+_mN(sv.km.used)+' กม.'); if(sv.days&&sv.days.level==='over') why.push('ผ่านมา '+sv.days.used+' วัน');
-    out.push({level:'over', icon:'🔧', text:'รถเลยกำหนดเช็คระยะ'+(why.length?' ('+why.join(' / ')+')':'')});
+    out.push({level:'over', icon:'🔧', text:'รถเลยกำหนดเช็คระยะ'+(why.length?' ('+why.join(' / ')+')':''), short:'รถเลยกำหนดเช็คระยะ'});
   } else if(sv.level==='soon'){
     const near=[]; if(sv.km&&sv.km.level==='soon') near.push(_mLeft(sv.km.left,'กม.')); if(sv.days&&sv.days.level==='soon') near.push(_mLeft(sv.days.left,'วัน'));
-    out.push({level:'soon', icon:'🔧', text:'ใกล้ถึงกำหนดเช็คระยะ ('+near.join(' / ')+')'});
+    // ป้ายย่อบนการ์ด: แสดงเฉพาะตัวที่ใกล้ที่สุด (สัดส่วนที่เหลือน้อยกว่า)
+    const kmFrac = (sv.km&&sv.km.level==='soon') ? sv.km.left/MAINT_SVC_KM : Infinity, dFrac = (sv.days&&sv.days.level==='soon') ? sv.days.left/MAINT_SVC_DAYS : Infinity;
+    const nearest = kmFrac<=dFrac ? _mLeft(sv.km.left,'กม.') : _mLeft(sv.days.left,'วัน');
+    out.push({level:'soon', icon:'🔧', text:'ใกล้ถึงกำหนดเช็คระยะ ('+near.join(' / ')+')', short:'เช็คระยะ '+(nearest==='ถึงกำหนดแล้ว'?'ถึงกำหนดแล้ว':nearest.replace('เหลืออีก ','อีก '))});
   }
   return out;
 }
@@ -3276,7 +3281,7 @@ function carMaintOverall(car){
 }
 function maintBadgeHtml(car){
   const items=carMaintIssues(car); if(!items.length) return '';
-  return '<div class="mt-badges">'+items.map(i=>'<div class="mt-pill mt-'+i.level+'">'+i.icon+' '+_mEsc(i.text)+'</div>').join('')+'</div>';
+  return '<div class="mt-badges">'+items.map(i=>'<span class="mt-pill sm mt-'+i.level+'" title="'+_mEsc(i.text)+'">'+i.icon+' '+_mEsc(i.short||i.text)+'</span>').join('')+'</div>';
 }
 function _mDocRowHtml(d, car){
   const m=car.maint||{}, st=carDocStatus(m[d.key]);
