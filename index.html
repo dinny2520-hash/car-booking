@@ -66,6 +66,8 @@ body{font-family:'Sarabun',sans-serif;background:#f0f4fa;color:var(--g800);min-h
 .cal-more{font-size:9px;color:#6b7280}
 #page-settings.role-backup .full-only{display:none!important}
 #page-settings.role-notmaster .master-only{display:none!important}
+#page-settings.role-staff .settings-section:not(#car-maint-section){display:none!important}
+#page-settings.role-staff .full-only{display:none!important}
 .dept-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:5px}
 .dept-gbtn{padding:7px 4px;font-size:12px;line-height:1.25;border:1.5px solid var(--g200);border-radius:7px;background:#fff;color:var(--g600);cursor:pointer;font-family:inherit;text-align:center}
 .dept-gbtn.active{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
@@ -251,6 +253,22 @@ tr:hover td{background:var(--g50)}
 .mt-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#6b7280;opacity:.55}
 .mt-barlbl{display:flex;justify-content:space-between;font-size:12px;color:var(--g600)}
 .mt-note{font-size:12px;color:var(--g600);margin-top:6px;line-height:1.5}
+
+/* ---- จัดการรถ (หน้าตั้งค่า): แถวกะทัดรัด + ปุ่มพับเก็บ ---- */
+.car-set-item{padding:10px 0;border-bottom:1px solid var(--g100)}
+.car-set-item:last-child{border-bottom:none}
+.car-set-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.car-set-name{font-weight:800;font-size:15.5px}
+.car-set-mile{font-size:12.5px;color:var(--g600);white-space:nowrap}
+.car-set-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.car-set-tags span{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:#eff6ff;color:#2563eb;line-height:1.5}
+.car-acts{margin-top:7px}
+.car-acts>summary{list-style:none;cursor:pointer;display:inline-block;font-size:12.5px;font-weight:700;color:var(--primary);border:1.5px solid var(--primary);border-radius:8px;padding:4px 12px;background:#fff;user-select:none}
+.car-acts>summary::-webkit-details-marker{display:none}
+.car-acts[open]>summary{background:var(--primary);color:#fff}
+.car-acts-grp{font-size:11.5px;font-weight:700;color:var(--g500);margin:9px 0 4px}
+.car-acts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.car-acts-grid .btn{width:100%;white-space:normal;text-align:center;line-height:1.3;padding:6px 8px}
 </style>
   <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
@@ -1192,7 +1210,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261209-002'; // Force reload version
+const APP_VERSION = '20261209-004'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -1474,7 +1492,7 @@ function startRealtimeSync(){
       if(db.cars.length!==before){
         try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
         renderCars();
-        try{ if(adminLoggedIn) renderSettings(); }catch(e){}
+        try{ if(adminLoggedIn||staffViewing) renderSettings(); }catch(e){}
       }
     }
   });
@@ -1972,7 +1990,7 @@ _staffLog('เปิดหน้า', 'เวอร์ชัน '+APP_VERSION+' 
 
 let selectedCarId=null, adminLoggedIn=false, cancelBookingId=null, hFilter='all';
 // แอดมินสำรอง: 'full' = แอดมินหลัก, 'backup' = แอดมินสำรอง (เห็นตั้งค่าเฉพาะบางส่วน + ไม่เห็นปุ่มลบใบ PM)
-let adminRole=null, adminName='', adminId=null;
+let adminRole=null, adminName='', adminId=null, staffViewing=false;   // staffViewing = เจ้าหน้าที่รับคืนรถเข้าดูหน้าข้อมูลรถ (ไม่นับเป็นแอดมิน adminLoggedIn คงเป็น false)
 // รายชื่อแอดมินที่มาสเตอร์มอบหมาย: role 'full' = แอดมินหลัก, 'backup' = แอดมินรอง
 // มาสเตอร์แอดมิน = db.adminPass (ไม่อยู่ในรายการนี้ จึงลบ/เปลี่ยนสิทธิ์ไม่ได้ และเห็นส่วนจัดการแอดมินคนเดียว)
 // ค่าเริ่มต้น: แอดมินรองเดิม (ใช้จนกว่ามาสเตอร์จะแก้รายการและบันทึกขึ้นระบบกลาง)
@@ -2062,7 +2080,7 @@ function showPage(name,btn){
   if(name==='permit'){initPermitPage();startPermitPoll();}
   else{stopPermitPoll();}
   if(name==='settings'){
-    if(!adminLoggedIn){showAdminLogin();return;}
+    if(!adminLoggedIn && !staffViewing){showAdminLogin();return;}
     renderSettings();
     const frEl=document.getElementById('fuel-report-from');
     const toEl=document.getElementById('fuel-report-to');
@@ -2936,7 +2954,7 @@ function submitStep2(){
 
 // ---- ADMIN ----
 function showAdminLogin(){
-  if(adminLoggedIn){showPageDirect('settings');return;}
+  if(adminLoggedIn||staffViewing){showPageDirect('settings');return;}
   document.getElementById('admin-pass-input').value='';
   document.getElementById('admin-login-err').style.display='none';
   openModal('modal-admin-login');
@@ -2946,16 +2964,20 @@ function doAdminLogin(){
   let role=null; adminName=''; adminId=null;
   if(pass===db.adminPass) role='master';
   else { const a=findAdminByPin(pass); if(a){ role=(a.role==='full'?'full':'backup'); adminName=a.name||''; adminId=a.id; } }
-  if(role){closeModal('modal-admin-login');adminLoggedIn=true;adminRole=role;applyAdminRole();showPageDirect('settings');renderPermitList();}
+  // เจ้าหน้าที่รับคืนรถ: ใช้รหัสของตัวเองเข้าหน้าตั้งค่าได้ เห็นเฉพาะส่วน "ข้อมูลรถ" (ดูอย่างเดียว)
+  if(!role && pass){ const st=(db.staff||[]).find(x=>x && String(x.code)===String(pass)); if(st){ role='staff'; adminName=st.name||''; adminId=null; } }
+  if(role==='staff'){closeModal('modal-admin-login');adminLoggedIn=false;staffViewing=true;adminRole='staff';applyAdminRole();showPageDirect('settings');return;}
+  if(role){closeModal('modal-admin-login');adminLoggedIn=true;staffViewing=false;adminRole=role;applyAdminRole();showPageDirect('settings');renderPermitList();}
   else{document.getElementById('admin-login-err').style.display='flex';}
 }
-function adminLogout(){adminLoggedIn=false;adminRole=null;adminName='';adminId=null;applyAdminRole();showPage('booking',document.getElementById('nav-booking'));}
+function adminLogout(){adminLoggedIn=false;staffViewing=false;adminRole=null;adminName='';adminId=null;applyAdminRole();showPage('booking',document.getElementById('nav-booking'));}
 // ปรับหน้าตั้งค่าตามบทบาท: แอดมินสำรองเห็นเฉพาะส่วนที่ไม่มี class full-only
 function applyAdminRole(){
   const pg=document.getElementById('page-settings');
-  if(pg){ pg.classList.toggle('role-backup', adminRole==='backup'); pg.classList.toggle('role-notmaster', adminRole!=='master'); }
+  if(pg){ pg.classList.toggle('role-backup', adminRole==='backup'); pg.classList.toggle('role-staff', adminRole==='staff'); pg.classList.toggle('role-notmaster', adminRole!=='master'); }
   const t=document.getElementById('settings-title');
   if(t) t.textContent = adminRole==='master' ? '⚙️ ตั้งค่าระบบ (มาสเตอร์แอดมิน)'
+    : adminRole==='staff' ? '🚗 ข้อมูลรถ ('+(adminName||'เจ้าหน้าที่')+')'
     : adminRole==='backup' ? '⚙️ ตั้งค่าระบบ ('+(adminName||'แอดมินรอง')+')'
     : '⚙️ ตั้งค่าระบบ (แอดมินหลัก'+(adminName?' — '+adminName:'')+')';
 }
@@ -3378,22 +3400,44 @@ function renderSettings(){
   document.getElementById('gs-url').value=db.gsUrl||'';
   updateSigCacheSize();
   updateFuelPriceDisplay();
+  const _openCarActs = new Set([...document.querySelectorAll('#car-list-settings details.car-acts[open]')].map(d=>d.dataset.id));   // จำว่าคันไหนกางอยู่ ไม่ให้หุบเองเวลารีเฟรช
   document.getElementById('car-list-settings').innerHTML=db.cars.filter(c=>c.active).map(c=>`
-    <div class="staff-item" style="${c.accident?'background:#fef2f2;border:1.5px solid #ef4444;border-radius:8px;padding:8px 10px;':c.inService?'background:#fff8e1;border:1.5px solid #f59e0b;border-radius:8px;padding:8px 10px;':''}">
-      <span class="staff-name">🚗 ${c.plate}${c.inService?' <span style="color:#d97706;font-size:11px;font-weight:700">🔧 เช็คระยะ/ซ่อม</span>':''}${c.accident?' <span style="color:#dc2626;font-size:11px;font-weight:700">💥 รถเกิดอุบัติเหตุ</span>':carHasOpenAccident(c)?' <span style="color:#dc2626;font-size:11px;font-weight:700">💥 มีบันทึกอุบัติเหตุ</span>':''}${c.bodyShop?' <span style="color:#7c3aed;font-size:11px;font-weight:700">🎨 ศูนย์ซ่อมสีและตัวถัง</span>':''}${c.testDrive&&!c.bodyShop?' <span style="color:#10b981;font-size:11px;font-weight:700">🚗 ทดลองขับ</span>':''} <span style="color:#2563eb;font-size:11px;font-weight:700">📍 ${carBranch(c)==='PD'?'ปลวกแดง':'ระยอง'}</span></span>
-      <span style="font-size:12px;color:var(--g600)">ไมล์: ${c.mileage!=null?Number(c.mileage).toLocaleString('th-TH'):'-'} กม.</span>
-      <button class="btn btn-outline btn-sm" onclick="editCarPlate('${c.id}')">แก้ทะเบียน</button>
-      <button class="btn btn-outline btn-sm" onclick="editCarMileage('${c.id}')">แก้ไมล์</button>
-      ${c.bodyShop?'':`<button class="btn btn-sm" style="background:${c.testDrive?'#6b7280':'#10b981'};color:#fff;border:none" onclick="toggleCarTestDrive('${c.id}')">${c.testDrive?'ยกเลิกทดลองขับ':'🚗 ตั้งเป็นทดลองขับ'}</button>`}
-      <button class="btn btn-sm" style="background:${c.bodyShop?'#6b7280':'#7c3aed'};color:#fff;border:none" onclick="toggleCarBodyShop('${c.id}')">${c.bodyShop?'ยกเลิกศูนย์ซ่อมสี':'🎨 ตั้งเป็นศูนย์ซ่อมสีและตัวถัง'}</button>
-      <button class="btn btn-outline btn-sm" onclick="toggleCarBranch('${c.id}')">📍 ย้ายไปสาขา${carBranch(c)==='PD'?'ระยอง':'ปลวกแดง'}</button>
-      <button class="btn btn-sm" style="background:${c.inService?'#10b981':'#f59e0b'};color:#fff;border:none" onclick="toggleCarService('${c.id}')">${c.inService?'✅ คืนสู่ระบบ':'🔧 ส่งซ่อม/เช็ค'}</button>
-      <button class="btn btn-sm" style="background:${c.accident?'#10b981':'#dc2626'};color:#fff;border:none" onclick="toggleCarAccident('${c.id}')">${c.accident?'✅ คืนสู่ระบบ (ซ่อมเสร็จ)':'💥 รถเกิดอุบัติเหตุ'}</button>
-      <button class="btn btn-sm" style="background:#6b7280;color:#fff;border:none" onclick="retireCar('${c.id}')">📦 เลิกใช้งาน</button>
-      <button class="btn btn-danger btn-sm" onclick="removeCar('${c.id}')">ลบ</button>
+    <div class="car-set-item" style="${c.accident?'background:#fef2f2;border:1.5px solid #ef4444;border-radius:8px;padding:8px 10px;':c.inService?'background:#fff8e1;border:1.5px solid #f59e0b;border-radius:8px;padding:8px 10px;':''}">
+      <div class="car-set-top">
+        <span class="car-set-name">🚗 ${c.plate}</span>
+        <span class="car-set-mile">🛣️ ${c.mileage!=null?Number(c.mileage).toLocaleString('th-TH'):'-'} กม.</span>
+      </div>
+      <div class="car-set-tags">
+        <span>📍 ${carBranch(c)==='PD'?'ปลวกแดง':'ระยอง'}</span>
+        ${c.inService?'<span style="background:#fef3c7;color:#d97706">🔧 เช็คระยะ/ซ่อม</span>':''}
+        ${c.accident?'<span style="background:#fee2e2;color:#dc2626">💥 รถเกิดอุบัติเหตุ</span>':carHasOpenAccident(c)?'<span style="background:#fee2e2;color:#dc2626">💥 มีบันทึกอุบัติเหตุ</span>':''}
+        ${c.bodyShop?'<span style="background:#f3e8ff;color:#7c3aed">🎨 ศูนย์ซ่อมสีและตัวถัง</span>':''}
+        ${c.testDrive&&!c.bodyShop?'<span style="background:#dcfce7;color:#059669">🚗 ทดลองขับ</span>':''}
+      </div>
+      <details class="car-acts" data-id="${c.id}" ${_openCarActs.has(c.id)?'open':''}>
+        <summary>⚙️ จัดการรถคันนี้</summary>
+        <div class="car-acts-grp">แก้ไขข้อมูล</div>
+        <div class="car-acts-grid">
+          <button class="btn btn-outline btn-sm" onclick="editCarPlate('${c.id}')">✏️ แก้ทะเบียน</button>
+          <button class="btn btn-outline btn-sm" onclick="editCarMileage('${c.id}')">🛣️ แก้ไมล์</button>
+          <button class="btn btn-outline btn-sm" onclick="toggleCarBranch('${c.id}')">📍 ย้ายไปสาขา${carBranch(c)==='PD'?'ระยอง':'ปลวกแดง'}</button>
+        </div>
+        <div class="car-acts-grp">ประเภท / สถานะรถ</div>
+        <div class="car-acts-grid">
+          ${c.bodyShop?'':`<button class="btn btn-sm" style="background:${c.testDrive?'#6b7280':'#10b981'};color:#fff;border:none" onclick="toggleCarTestDrive('${c.id}')">${c.testDrive?'ยกเลิกทดลองขับ':'🚗 ตั้งเป็นทดลองขับ'}</button>`}
+          <button class="btn btn-sm" style="background:${c.bodyShop?'#6b7280':'#7c3aed'};color:#fff;border:none" onclick="toggleCarBodyShop('${c.id}')">${c.bodyShop?'ยกเลิกศูนย์ซ่อมสี':'🎨 ตั้งเป็นศูนย์ซ่อมสีและตัวถัง'}</button>
+          <button class="btn btn-sm" style="background:${c.inService?'#10b981':'#f59e0b'};color:#fff;border:none" onclick="toggleCarService('${c.id}')">${c.inService?'✅ คืนสู่ระบบ':'🔧 ส่งซ่อม/เช็ค'}</button>
+          <button class="btn btn-sm" style="background:${c.accident?'#10b981':'#dc2626'};color:#fff;border:none" onclick="toggleCarAccident('${c.id}')">${c.accident?'✅ คืนสู่ระบบ (ซ่อมเสร็จ)':'💥 รถเกิดอุบัติเหตุ'}</button>
+        </div>
+        <div class="car-acts-grp">เลิกใช้ / ลบ</div>
+        <div class="car-acts-grid">
+          <button class="btn btn-sm" style="background:#6b7280;color:#fff;border:none" onclick="retireCar('${c.id}')">📦 เลิกใช้งาน</button>
+          <button class="btn btn-danger btn-sm" onclick="removeCar('${c.id}')">🗑️ ลบรถ</button>
+        </div>
+      </details>
     </div>`).join('')||'<p style="color:var(--g400);font-size:13px">ยังไม่มีรถ</p>';
   renderRetiredCars();
-  renderCarMaint();
+  try{ renderCarMaint(); }catch(e){ console.warn('renderCarMaint failed', e); }
   renderAccidents();
   renderAdmins();
   renderPerfReport();
@@ -6247,7 +6291,7 @@ function submitFcStep2(){
     closeModal('modal-fc-step2');
     renderFcReturnList();
     renderFuelCards();
-    if(adminLoggedIn) renderSettings();
+    if(adminLoggedIn||staffViewing) renderSettings();
     renderFcHistory();
     if(ok) alert('✅ รับคืนการ์ดสำเร็จ! บันทึกขึ้นระบบกลางแล้ว มูลค่าคงเหลือ: ฿'+_val);
     else alert('⚠️ บันทึกในเครื่องแล้ว แต่ยังส่งขึ้นระบบกลางไม่สำเร็จ (สัญญาณมีปัญหา)\nกรุณาอย่าปิดแอป — ระบบจะลองส่งซ้ำเอง');
