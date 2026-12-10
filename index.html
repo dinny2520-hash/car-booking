@@ -66,8 +66,13 @@ body{font-family:'Sarabun',sans-serif;background:#f0f4fa;color:var(--g800);min-h
 .cal-more{font-size:9px;color:#6b7280}
 #page-settings.role-backup .full-only{display:none!important}
 #page-settings.role-notmaster .master-only{display:none!important}
-#page-settings.role-staff .settings-section:not(#car-maint-section){display:none!important}
+#page-settings.role-staff .settings-section:not(#car-maint-section):not(#report-section){display:none!important}
 #page-settings.role-staff .full-only{display:none!important}
+#page-settings.role-guest .settings-section:not(#report-section){display:none!important}
+#page-settings.role-guest .full-only{display:none!important}
+#settings-login-btn{display:none}
+#page-settings.role-guest #settings-login-btn,#page-settings.role-staff #settings-login-btn{display:inline-flex}
+#page-settings.role-guest #settings-logout-btn{display:none}
 .dept-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:5px}
 .dept-gbtn{padding:7px 4px;font-size:12px;line-height:1.25;border:1.5px solid var(--g200);border-radius:7px;background:#fff;color:var(--g600);cursor:pointer;font-family:inherit;text-align:center}
 .dept-gbtn.active{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
@@ -234,25 +239,31 @@ tr:hover td{background:var(--g50)}
 .mt-pill.mt-over{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
 .mt-pill.mt-ok{background:#dcfce7;color:#166534;border:1px solid #86efac}
 .mt-pill.mt-none{background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb}
-.mt-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.mt-chip{font-size:13px;font-weight:700;border-radius:999px;padding:5px 12px}
-.mt-card{border:1.5px solid var(--g200);border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.mt-summary{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.mt-chip{font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px}
+.mt-card{border:1.5px solid var(--g200);border-radius:10px;padding:7px 10px;margin-bottom:7px;background:#fff}
+.mt-sum{cursor:pointer;list-style:none}.mt-sum::-webkit-details-marker{display:none}
+.mt-sum:after{content:'▾';float:right;color:var(--g400);font-size:12px;margin-top:-18px}
+.mt-card[open] .mt-sum:after{content:'▴'}
+.mt-body{margin-top:6px;border-top:1px solid var(--g100);padding-top:2px}
 .mt-card.mt-card-over{border-color:#ef4444;background:#fffafa}
 .mt-card.mt-card-soon{border-color:#f59e0b;background:#fffdf5}
-.mt-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:8px}
-.mt-plate{font-size:17px;font-weight:800}
+.mt-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:0;padding-right:16px}
+.mt-plate{font-size:15px;font-weight:800}
 .mt-tag{font-size:11.5px;color:var(--g600);margin-left:6px}
 .mt-mile{font-size:12.5px;color:var(--g600)}
-.mt-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 0;border-top:1px solid var(--g100);font-size:13.5px}
-.mt-row .mt-lbl{font-weight:700;min-width:92px}
-.mt-row .mt-val{flex:1;min-width:110px;color:var(--g800)}
-.mt-svc{border-top:1px solid var(--g100);padding-top:8px;margin-top:2px;font-size:13.5px}
-.mt-bar{position:relative;height:9px;border-radius:6px;background:#e5e7eb;margin:4px 0 2px}
+.mt-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:4px 0;border-top:1px solid var(--g100);font-size:12.5px}
+.mt-row:first-child{border-top:0}
+.mt-row .mt-lbl{font-weight:700;min-width:74px}
+.mt-row .mt-val{flex:1;min-width:90px;color:var(--g800)}
+.mt-row .mt-pill{font-size:11px;padding:2px 7px}
+.mt-svc{border-top:1px solid var(--g100);padding-top:5px;margin-top:2px;font-size:12.5px}
+.mt-bar{position:relative;height:7px;border-radius:6px;background:#e5e7eb;margin:3px 0 1px}
 .mt-fill{display:block;height:100%;border-radius:6px;background:#22c55e}
 .mt-fill.mt-soon{background:#f59e0b}.mt-fill.mt-over{background:#ef4444}
 .mt-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#6b7280;opacity:.55}
-.mt-barlbl{display:flex;justify-content:space-between;font-size:12px;color:var(--g600)}
-.mt-note{font-size:12px;color:var(--g600);margin-top:6px;line-height:1.5}
+.mt-barlbl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--g600)}
+.mt-note{font-size:11.5px;color:var(--g600);margin-top:4px;line-height:1.45}
 
 /* ---- จัดการรถ (หน้าตั้งค่า): แถวกะทัดรัด + ปุ่มพับเก็บ ---- */
 .car-set-item{padding:10px 0;border-bottom:1px solid var(--g100)}
@@ -778,23 +789,12 @@ tr:hover td{background:var(--g50)}
 <div id="page-settings" class="page">
   <div class="container">
     <div class="card">
+      <div style="font-size:11px;color:var(--g400);margin:-4px 0 6px">เวอร์ชันแอปที่ใช้อยู่: <b id="app-version-text"></b></div>
       <div class="card-title" id="settings-title">⚙️ ตั้งค่าระบบ (แอดมินหลัก)</div>
-      <div style="font-size:11px;color:var(--g400);margin:-6px 0 10px">เวอร์ชันแอปที่ใช้อยู่: <b id="app-version-text"></b></div>
+      <button class="btn btn-primary btn-sm" id="settings-login-btn" onclick="openAdminLoginModal()" style="margin:-4px 0 12px">🔑 เข้าสู่ระบบ (แอดมิน/เจ้าหน้าที่)</button>
 
-      <div class="settings-section full-only">
-        <h3>🔑 Google Sheet Integration</h3>
-        <div class="form-row"><label>URL ของ Google Apps Script Web App</label>
-          <input type="text" id="gs-url" placeholder="https://script.google.com/macros/s/...">
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-primary btn-sm" onclick="saveGSheetURL()">บันทึก URL</button>
-          <button class="btn btn-success btn-sm" id="btn-enable-sync" onclick="enableSync()" style="display:none">📤 Push ข้อมูลขึ้น Sheet</button>
-          <button class="btn btn-outline btn-sm" onclick="testGSheet()">ทดสอบการเชื่อมต่อ</button>
-        </div>
-      </div>
-
-      <div class="settings-section full-only">
-        <h3>📊 รายงานสรุปค่าน้ำมัน (ใบ permit)</h3>
+      <div class="settings-section" id="report-section">
+        <h3>📊 สรุปรายงาน</h3>
         <div style="font-size:13px;color:var(--g600);margin-bottom:14px">ดาวน์โหลดรายงาน permit แยกรถ และการ์ดน้ำมัน</div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap">
           <label style="font-size:13px;color:var(--g600);white-space:nowrap">ช่วงวันที่:</label>
@@ -821,10 +821,7 @@ tr:hover td{background:var(--g50)}
 
       <div class="settings-section" id="car-maint-section">
         <h3>🚗 ข้อมูลรถ — ภาษี • พรบ. • ประกันภัย • เช็คระยะ</h3>
-        <div style="font-size:13px;color:var(--g600);margin-bottom:10px;line-height:1.6">
-          เตือนล่วงหน้า <b>3 เดือน</b> ก่อนครบกำหนดภาษี / พรบ. / ประกันภัย<br>
-          เช็คระยะ: ครบที่ <b>10,000 กม. หรือ 180 วัน</b> (อย่างใดอย่างหนึ่งถึงก่อน) — เตือนเมื่อใช้ไป 9,000 กม. หรือ 150 วัน
-        </div>
+        <div style="font-size:12px;color:var(--g600);margin-bottom:8px;line-height:1.5">เตือนล่วงหน้า 3 เดือน (ภาษี/พรบ./ประกัน) · เช็คระยะทุก 10,000 กม. หรือ 180 วัน (อย่างใดอย่างหนึ่งถึงก่อน)</div>
         <div id="car-maint-summary"></div>
         <div id="car-maint-list"></div>
       </div>
@@ -1067,7 +1064,7 @@ tr:hover td{background:var(--g50)}
         <button class="btn btn-primary btn-sm" onclick="changeAdminPass()">เปลี่ยนรหัส</button>
       </div>
 
-      <button class="btn btn-danger btn-sm" onclick="adminLogout()">🚪 ออกจากระบบแอดมิน</button>
+      <button class="btn btn-danger btn-sm" id="settings-logout-btn" onclick="adminLogout()">🚪 ออกจากระบบ</button>
     </div>
   </div>
 </div>
@@ -1210,7 +1207,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261209-004'; // Force reload version
+const APP_VERSION = '20261210-001'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -1492,7 +1489,7 @@ function startRealtimeSync(){
       if(db.cars.length!==before){
         try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
         renderCars();
-        try{ if(adminLoggedIn||staffViewing) renderSettings(); }catch(e){}
+        try{ if(document.getElementById('page-settings').classList.contains('active')) renderSettings(); }catch(e){}
       }
     }
   });
@@ -2080,7 +2077,7 @@ function showPage(name,btn){
   if(name==='permit'){initPermitPage();startPermitPoll();}
   else{stopPermitPoll();}
   if(name==='settings'){
-    if(!adminLoggedIn && !staffViewing){showAdminLogin();return;}
+    applyAdminRole();
     renderSettings();
     const frEl=document.getElementById('fuel-report-from');
     const toEl=document.getElementById('fuel-report-to');
@@ -2954,7 +2951,12 @@ function submitStep2(){
 
 // ---- ADMIN ----
 function showAdminLogin(){
-  if(adminLoggedIn||staffViewing){showPageDirect('settings');return;}
+  // ทุกคนเข้าหน้าตั้งค่าได้ (ไม่ใส่รหัสจะเห็นเฉพาะ "สรุปรายงาน") — ใส่รหัสผ่านปุ่ม "เข้าสู่ระบบ" ในหน้านั้น
+  applyAdminRole(); showPageDirect('settings');
+  const frEl=document.getElementById('fuel-report-from'), toEl=document.getElementById('fuel-report-to');
+  if(frEl && !frEl.value){ const now=new Date(); frEl.value=new Date(now.getFullYear(),now.getMonth(),1).toISOString().slice(0,10); if(toEl) toEl.value=new Date(now.getFullYear(),now.getMonth()+1,0).toISOString().slice(0,10); }
+}
+function openAdminLoginModal(){
   document.getElementById('admin-pass-input').value='';
   document.getElementById('admin-login-err').style.display='none';
   openModal('modal-admin-login');
@@ -2974,10 +2976,11 @@ function adminLogout(){adminLoggedIn=false;staffViewing=false;adminRole=null;adm
 // ปรับหน้าตั้งค่าตามบทบาท: แอดมินสำรองเห็นเฉพาะส่วนที่ไม่มี class full-only
 function applyAdminRole(){
   const pg=document.getElementById('page-settings');
-  if(pg){ pg.classList.toggle('role-backup', adminRole==='backup'); pg.classList.toggle('role-staff', adminRole==='staff'); pg.classList.toggle('role-notmaster', adminRole!=='master'); }
+  if(pg){ pg.classList.toggle('role-backup', adminRole==='backup'); pg.classList.toggle('role-staff', adminRole==='staff'); pg.classList.toggle('role-guest', !adminRole); pg.classList.toggle('role-notmaster', adminRole!=='master'); }
   const t=document.getElementById('settings-title');
-  if(t) t.textContent = adminRole==='master' ? '⚙️ ตั้งค่าระบบ (มาสเตอร์แอดมิน)'
-    : adminRole==='staff' ? '🚗 ข้อมูลรถ ('+(adminName||'เจ้าหน้าที่')+')'
+  if(t) t.textContent = !adminRole ? '📊 สรุปรายงาน'
+    : adminRole==='master' ? '⚙️ ตั้งค่าระบบ (มาสเตอร์แอดมิน)'
+    : adminRole==='staff' ? '🚗 ข้อมูลรถ / สรุปรายงาน ('+(adminName||'เจ้าหน้าที่')+')'
     : adminRole==='backup' ? '⚙️ ตั้งค่าระบบ ('+(adminName||'แอดมินรอง')+')'
     : '⚙️ ตั้งค่าระบบ (แอดมินหลัก'+(adminName?' — '+adminName:'')+')';
 }
@@ -3316,7 +3319,7 @@ function _mDocRowHtml(d, car){
 }
 function _mBarHtml(label, used, max, warnAt, level, unit){
   const pct=Math.max(0,Math.min(100,used/max*100)), tick=warnAt/max*100;
-  return '<div style="margin-top:8px"><div class="mt-barlbl"><span>'+label+'</span><span><b>'+_mN(used)+'</b> / '+_mN(max)+' '+unit+'</span></div>'
+  return '<div style="margin-top:5px"><div class="mt-barlbl"><span>'+label+'</span><span><b>'+_mN(used)+'</b> / '+_mN(max)+' '+unit+'</span></div>'
     +'<div class="mt-bar"><i class="mt-fill mt-'+level+'" style="width:'+pct.toFixed(1)+'%"></i><b class="mt-tick" style="left:'+tick.toFixed(1)+'%"></b></div></div>';
 }
 function _mSvcHtml(car){
@@ -3345,16 +3348,22 @@ function renderCarMaint(){
     +'<span class="mt-chip" style="background:#fef3c7;color:#92400e">🟡 ใกล้ครบกำหนด '+cnt.soon+' คัน</span>'
     +'<span class="mt-chip" style="background:#dcfce7;color:#166534">🟢 ปกติ '+cnt.ok+' คัน</span>'
     +(cnt.none?'<span class="mt-chip" style="background:#f3f4f6;color:#6b7280">⚪ ยังไม่กรอกข้อมูล '+cnt.none+' คัน</span>':'')+'</div>' : '';
+  const _openMt = new Set([...el.querySelectorAll('details.mt-card[open]')].map(d=>d.dataset.id));   // จำว่าคันไหนกางอยู่ ไม่ให้หุบเองเวลารีเฟรช
   el.innerHTML = rows.map(({c,ov})=>{
     const m=c.maint||{}, tag=[carBranch(c)==='PD'?'ปลวกแดง':'ระยอง', c.bodyShop?'ศูนย์ซ่อมสี':(c.testDrive?'รถทดลองขับ':'')].filter(Boolean).join(' · ');
-    return '<div class="mt-card mt-card-'+ov+'">'
-      +'<div class="mt-head"><div><span class="mt-plate">🚗 '+_mEsc(c.plate)+'</span><span class="mt-tag">'+_mEsc(tag)+'</span></div>'
-      +'<div class="mt-mile">🛣️ ไมล์ปัจจุบัน '+(c.mileage!=null?_mN(c.mileage)+' กม.':'-')+'</div></div>'
+    const iss=carMaintIssues(c);
+    const status = iss.length ? iss.map(i=>'<span class="mt-pill sm mt-'+i.level+'">'+i.icon+' '+_mEsc(i.short||i.text)+'</span>').join('')
+      : (ov==='none' ? '<span class="mt-pill sm mt-none">ยังไม่กรอกข้อมูล</span>' : '<span class="mt-pill sm mt-ok">✓ ปกติ</span>');
+    return '<details class="mt-card mt-card-'+ov+'" data-id="'+c.id+'"'+(_openMt.has(c.id)?' open':'')+'>'
+      +'<summary class="mt-sum"><div class="mt-head"><div><span class="mt-plate">🚗 '+_mEsc(c.plate)+'</span><span class="mt-tag">'+_mEsc(tag)+'</span></div>'
+      +'<div class="mt-mile">🛣️ '+(c.mileage!=null?_mN(c.mileage)+' กม.':'-')+'</div></div>'
+      +'<div class="mt-badges" style="margin:3px 0 0">'+status+'</div></summary>'
+      +'<div class="mt-body">'
       +MAINT_DOCS.map(d=>_mDocRowHtml(d,c)).join('')
       +_mSvcHtml(c)
-      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">'
       +'<span class="mt-note" style="margin:0">'+(m.updatedAt?'แก้ไขล่าสุด '+_mEsc(m.updatedBy||'')+' · '+fmt(m.updatedAt):'')+'</span>'
-      +'<button class="btn btn-outline btn-sm full-only" onclick="openCarMaintModal(\''+c.id+'\')">✏️ กรอก/แก้ไขข้อมูล</button></div></div>';
+      +'<button class="btn btn-outline btn-sm full-only" onclick="openCarMaintModal(\''+c.id+'\')">✏️ กรอก/แก้ไขข้อมูล</button></div></div></details>';
   }).join('') || '<p style="color:var(--g400);font-size:13px">ยังไม่มีรถ</p>';
 }
 function openCarMaintModal(id){
@@ -3397,7 +3406,6 @@ function saveCarMaint(){
 }
 
 function renderSettings(){
-  document.getElementById('gs-url').value=db.gsUrl||'';
   updateSigCacheSize();
   updateFuelPriceDisplay();
   const _openCarActs = new Set([...document.querySelectorAll('#car-list-settings details.car-acts[open]')].map(d=>d.dataset.id));   // จำว่าคันไหนกางอยู่ ไม่ให้หุบเองเวลารีเฟรช
@@ -6291,7 +6299,7 @@ function submitFcStep2(){
     closeModal('modal-fc-step2');
     renderFcReturnList();
     renderFuelCards();
-    if(adminLoggedIn||staffViewing) renderSettings();
+    if(document.getElementById('page-settings').classList.contains('active')) renderSettings();
     renderFcHistory();
     if(ok) alert('✅ รับคืนการ์ดสำเร็จ! บันทึกขึ้นระบบกลางแล้ว มูลค่าคงเหลือ: ฿'+_val);
     else alert('⚠️ บันทึกในเครื่องแล้ว แต่ยังส่งขึ้นระบบกลางไม่สำเร็จ (สัญญาณมีปัญหา)\nกรุณาอย่าปิดแอป — ระบบจะลองส่งซ้ำเอง');
