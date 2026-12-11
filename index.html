@@ -330,6 +330,11 @@ tr:hover td{background:var(--g50)}
     </div>
 
     <div class="card" style="margin-top:4px">
+      <div class="card-title">🛠️ รถใช้งานศูนย์บริการระยอง</div>
+      <div class="car-grid" id="car-grid-sv-ry"></div>
+    </div>
+
+    <div class="card" style="margin-top:4px">
       <div class="card-title">🚗 รถทดลองขับสาขาระยอง</div>
       <div class="car-grid" id="car-grid-testdrive"></div>
     </div>
@@ -833,6 +838,7 @@ tr:hover td{background:var(--g50)}
           <select id="new-car-branch" style="padding:8px 10px;border:1.5px solid var(--g200);border-radius:7px;font-family:inherit;font-size:14px">
             <option value="RY">สาขาระยอง</option>
             <option value="PD">สาขาปลวกแดง</option>
+            <option value="SV-RY">ศูนย์บริการ ระยอง</option>
             <option value="BP-RY">ศูนย์ซ่อมสีและตัวถัง ระยอง</option>
             <option value="BP-PD">ศูนย์ซ่อมสีและตัวถัง ปลวกแดง</option>
           </select>
@@ -1207,7 +1213,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261210-001'; // Force reload version
+const APP_VERSION = '20261211-001'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -2106,7 +2112,9 @@ function renderCars(){
   const gridTDPD=document.getElementById('car-grid-testdrive-pd');
   const gridBPRY=document.getElementById('car-grid-bp-ry');
   const gridBPPD=document.getElementById('car-grid-bp-pd');
+  const gridSVRY=document.getElementById('car-grid-sv-ry');
   grid.innerHTML='';
+  if(gridSVRY) gridSVRY.innerHTML='';
   if(gridTD) gridTD.innerHTML='';
   if(gridPD) gridPD.innerHTML='';
   if(gridTDPD) gridTDPD.innerHTML='';
@@ -2144,11 +2152,11 @@ function renderCars(){
     div.onclick=(!carBlocked(car))?()=>selectCar(car.id):null;
     // แยกใส่ grid ตามสาขา (ระยอง/ปลวกแดง) และ flag testDrive
     const isPD = carBranch(car)==='PD';
-    const target = car.bodyShop===true ? (isPD ? gridBPPD : gridBPRY) : isPD ? (car.testDrive ? gridTDPD : gridPD) : (car.testDrive ? gridTD : grid);
+    const target = car.bodyShop===true ? (isPD ? gridBPPD : gridBPRY) : (car.svcCenter===true && !isPD && !car.testDrive) ? gridSVRY : isPD ? (car.testDrive ? gridTDPD : gridPD) : (car.testDrive ? gridTD : grid);
     (target||grid).appendChild(div);
   });
   // แถบที่ยังไม่มีรถ ให้ขึ้นข้อความบอก
-  [grid,gridTD,gridPD,gridTDPD,gridBPRY,gridBPPD].forEach(g=>{
+  [grid,gridSVRY,gridTD,gridPD,gridTDPD,gridBPRY,gridBPPD].forEach(g=>{
     if(g && !g.children.length) g.innerHTML='<div style="grid-column:1/-1;font-size:13px;color:var(--g400)">ยังไม่มีรถในกลุ่มนี้</div>';
   });
   document.getElementById('overdue-banner').style.display=hasOverdue?'block':'none';
@@ -3350,7 +3358,7 @@ function renderCarMaint(){
     +(cnt.none?'<span class="mt-chip" style="background:#f3f4f6;color:#6b7280">⚪ ยังไม่กรอกข้อมูล '+cnt.none+' คัน</span>':'')+'</div>' : '';
   const _openMt = new Set([...el.querySelectorAll('details.mt-card[open]')].map(d=>d.dataset.id));   // จำว่าคันไหนกางอยู่ ไม่ให้หุบเองเวลารีเฟรช
   el.innerHTML = rows.map(({c,ov})=>{
-    const m=c.maint||{}, tag=[carBranch(c)==='PD'?'ปลวกแดง':'ระยอง', c.bodyShop?'ศูนย์ซ่อมสี':(c.testDrive?'รถทดลองขับ':'')].filter(Boolean).join(' · ');
+    const m=c.maint||{}, tag=[carBranch(c)==='PD'?'ปลวกแดง':'ระยอง', c.bodyShop?'ศูนย์ซ่อมสี':(c.testDrive?'รถทดลองขับ':(c.svcCenter&&carBranch(c)!=='PD'?'ศูนย์บริการ':''))].filter(Boolean).join(' · ');
     const iss=carMaintIssues(c);
     const status = iss.length ? iss.map(i=>'<span class="mt-pill sm mt-'+i.level+'">'+i.icon+' '+_mEsc(i.short||i.text)+'</span>').join('')
       : (ov==='none' ? '<span class="mt-pill sm mt-none">ยังไม่กรอกข้อมูล</span>' : '<span class="mt-pill sm mt-ok">✓ ปกติ</span>');
@@ -3421,6 +3429,7 @@ function renderSettings(){
         ${c.accident?'<span style="background:#fee2e2;color:#dc2626">💥 รถเกิดอุบัติเหตุ</span>':carHasOpenAccident(c)?'<span style="background:#fee2e2;color:#dc2626">💥 มีบันทึกอุบัติเหตุ</span>':''}
         ${c.bodyShop?'<span style="background:#f3e8ff;color:#7c3aed">🎨 ศูนย์ซ่อมสีและตัวถัง</span>':''}
         ${c.testDrive&&!c.bodyShop?'<span style="background:#dcfce7;color:#059669">🚗 ทดลองขับ</span>':''}
+        ${c.svcCenter&&!c.bodyShop&&!c.testDrive?'<span style="background:#e0f2fe;color:#0369a1">🛠️ ศูนย์บริการ</span>':''}
       </div>
       <details class="car-acts" data-id="${c.id}" ${_openCarActs.has(c.id)?'open':''}>
         <summary>⚙️ จัดการรถคันนี้</summary>
@@ -3432,6 +3441,7 @@ function renderSettings(){
         </div>
         <div class="car-acts-grp">ประเภท / สถานะรถ</div>
         <div class="car-acts-grid">
+          ${(c.bodyShop||c.testDrive||carBranch(c)==='PD')?'':`<button class="btn btn-sm" style="background:${c.svcCenter?'#6b7280':'#0284c7'};color:#fff;border:none" onclick="toggleCarSvcCenter('${c.id}')">${c.svcCenter?'ยกเลิกศูนย์บริการ':'🛠️ ตั้งเป็นรถศูนย์บริการระยอง'}</button>`}
           ${c.bodyShop?'':`<button class="btn btn-sm" style="background:${c.testDrive?'#6b7280':'#10b981'};color:#fff;border:none" onclick="toggleCarTestDrive('${c.id}')">${c.testDrive?'ยกเลิกทดลองขับ':'🚗 ตั้งเป็นทดลองขับ'}</button>`}
           <button class="btn btn-sm" style="background:${c.bodyShop?'#6b7280':'#7c3aed'};color:#fff;border:none" onclick="toggleCarBodyShop('${c.id}')">${c.bodyShop?'ยกเลิกศูนย์ซ่อมสี':'🎨 ตั้งเป็นศูนย์ซ่อมสีและตัวถัง'}</button>
           <button class="btn btn-sm" style="background:${c.inService?'#10b981':'#f59e0b'};color:#fff;border:none" onclick="toggleCarService('${c.id}')">${c.inService?'✅ คืนสู่ระบบ':'🔧 ส่งซ่อม/เช็ค'}</button>
@@ -3466,10 +3476,22 @@ function renderSettings(){
     <button class="btn btn-danger btn-sm" onclick="removeStaff('${s.id}')">ลบ</button></div>`).join('')||'<p style="color:var(--g400);font-size:13px">ยังไม่มีเจ้าหน้าที่</p>';
 }
 
+function toggleCarSvcCenter(id){
+  const car=db.cars.find(c=>c.id===id);
+  if(!car)return;
+  car.svcCenter=!car.svcCenter;
+  if(car.svcCenter){ car.testDrive=false; car.bodyShop=false; }   // รถศูนย์บริการเป็นรถใช้งาน ไม่ใช่ทดลองขับ/ศูนย์ซ่อมสี
+  db._lastSync=new Date().toISOString();
+  try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
+  syncNow();
+  renderSettings();renderCars();
+}
+
 function toggleCarTestDrive(id){
   const car=db.cars.find(c=>c.id===id);
   if(!car)return;
   car.testDrive=!car.testDrive;
+  if(car.testDrive) car.svcCenter=false;
   syncNow();
   renderSettings();
 }
@@ -3478,7 +3500,7 @@ function toggleCarBodyShop(id){
   const car=db.cars.find(c=>c.id===id);
   if(!car)return;
   car.bodyShop=!car.bodyShop;
-  if(car.bodyShop) car.testDrive=false;   // รถศูนย์ซ่อมสีไม่เป็นรถทดลองขับ
+  if(car.bodyShop){ car.testDrive=false; car.svcCenter=false; }   // รถศูนย์ซ่อมสีไม่เป็นรถทดลองขับ/ศูนย์บริการ
   db._lastSync=new Date().toISOString();
   try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
   syncNow();
@@ -3489,6 +3511,7 @@ function toggleCarBranch(id){
   const car=db.cars.find(x=>x.id===id);
   if(!car)return;
   car.branch = carBranch(car)==='PD' ? 'RY' : 'PD';
+  if(car.branch==='PD') car.svcCenter=false;   // กลุ่มศูนย์บริการมีเฉพาะระยอง
   db._lastSync=new Date().toISOString();
   try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
   syncNow();
@@ -3539,9 +3562,10 @@ function addCar(){
   const _bv=document.getElementById('new-car-branch')?.value||'RY';
   const branch=(_bv==='PD'||_bv==='BP-PD')?'PD':'RY';
   const bodyShop=_bv.startsWith('BP-');
+  const svcCenter=(_bv==='SV-RY');
   if(!plate)return alert('กรุณาใส่ทะเบียนรถ');
   if(db.cars.find(c=>c.plate===plate&&c.active))return alert('ทะเบียนนี้มีอยู่แล้ว');
-  db.cars.push({id:'c'+Date.now(),plate,active:true,testDrive:bodyShop?false:isTestDrive,branch,bodyShop});
+  db.cars.push({id:'c'+Date.now(),plate,active:true,testDrive:(bodyShop||svcCenter)?false:isTestDrive,branch,bodyShop,svcCenter});
   document.getElementById('new-car-plate').value='';
   if(document.getElementById('new-car-testdrive')) document.getElementById('new-car-testdrive').checked=false;
   const _ts=new Date().toISOString(); db._lastSync=_ts;
@@ -5368,12 +5392,12 @@ function _getItemKey(item){
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, fuelCards, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, code, accidents, maint} = item;
+    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint} = item;
   return JSON.stringify({id, status, returnStep, mileageIn, mileageOut, mileage, returnedBy,
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, code, accidents, maint});
+    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint});
 }
 
 function _getChanged(newItems, colName, idField='id'){
