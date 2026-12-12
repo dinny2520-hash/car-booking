@@ -368,6 +368,7 @@ tr:hover td{background:var(--g50)}
 
     <div class="card" id="booking-form-card" style="display:none">
       <div class="card-title">📋 ข้อมูลการจอง — <span id="form-car-plate" style="color:var(--primary-mid)"></span></div>
+      <div id="f-frompermit-banner" class="alert alert-warning" style="display:none"><div>📋 <b>จองรถจากใบออกนอกสถานที่</b> — ข้อมูลถูกนำมาใส่ให้แล้ว กรุณากรอก <b>เวลาคืนรถ</b> และ <b>รหัส PIN</b> (ตรวจเวลาออกด้วย) แล้วกดยืนยันการจอง ระบบจะพากลับไปสร้างใบต่อ</div></div>
       <div id="conflict-list" style="display:none" class="alert alert-warning">
         <div><b>⏰ ช่วงเวลาที่มีการจองแล้ว:</b><div id="conflict-detail" style="margin-top:4px;font-size:12px"></div></div>
       </div>
@@ -1076,6 +1077,14 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <!-- MODAL: ADMIN LOGIN -->
+<div class="modal-overlay" id="modal-permit-gate">
+  <div class="modal">
+    <div class="modal-title" id="pg-title"></div>
+    <div id="pg-body" style="font-size:14px;line-height:1.7"></div>
+    <div class="modal-actions" id="pg-actions"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-admin-login">
   <div class="modal">
     <div class="modal-title">🔒 เข้าสู่ระบบแอดมิน</div>
@@ -1213,7 +1222,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261211-001'; // Force reload version
+const APP_VERSION = '20261212-001'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -2306,6 +2315,7 @@ function _toLocalInput(v){
 }
 
 function selectCar(id){
+  if(_bookingFromPermit && _permitDraft && _permitDraft.carId!==id) _bookingFromPermit=false;   // เลือกรถคันอื่น = ออกจากโหมดจองจากใบ
   selectedCarId=id;
   renderCars();
   const car=db.cars.find(c=>c.id===id);
@@ -2315,13 +2325,18 @@ function selectCar(id){
   clearPins('pin');
   ['f-name','f-dept','f-start','f-end','f-dest','f-reason'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('booking-err').style.display='none';
+  document.getElementById('f-frompermit-banner').style.display=_bookingFromPermit?'flex':'none';
   document.getElementById('booking-form-card').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 function cancelBookingForm(){
+  const backToPermit=_bookingFromPermit;   // ผู้ใช้กดยกเลิกระหว่างจองจากใบ → กลับไปฟอร์มใบเดิม
+  _bookingFromPermit=false;
   selectedCarId=null;
   document.getElementById('booking-form-card').style.display='none';
+  document.getElementById('f-frompermit-banner').style.display='none';
   renderCars();
+  if(backToPermit) _returnToPermit(null);
 }
 
 function checkConflict(){
@@ -2355,7 +2370,7 @@ function submitBooking(){
   if(!name||!start||!end||!dest||!reason){return showErr('กรุณากรอกข้อมูลให้ครบทุกช่อง');}
   if(!dept){return showErr('กรุณาเลือกแผนก (กดปุ่มหมวด แล้วเลือกแผนกจากรายการ)');}
   if(new Date(start)>=new Date(end)){return showErr('เวลาคืนรถต้องมาหลังเวลาเริ่มใช้');}
-  if(new Date(start)<new Date()){return showErr('ไม่สามารถจองย้อนหลังได้ กรุณาเลือกวันและเวลาเริ่มใช้รถที่เป็นปัจจุบันหรืออนาคต');}
+  if(new Date(start)<new Date() && !_bookingFromPermit){return showErr('ไม่สามารถจองย้อนหลังได้ กรุณาเลือกวันและเวลาเริ่มใช้รถที่เป็นปัจจุบันหรืออนาคต');}
   if(pin.length!==4||!/^\d{4}$/.test(pin)){return showErr('กรุณาตั้งรหัส PIN 4 หลัก (ตัวเลขเท่านั้น)');}
   const car=db.cars.find(c=>c.id===selectedCarId&&c.active);
   if(!car){return showErr('ไม่พบรถที่เลือก กรุณาเลือกรถใหม่อีกครั้ง');}
@@ -2365,6 +2380,7 @@ function submitBooking(){
     return showConflictErr('⛔ ช่วงเวลานี้มีคนจองไว้แล้ว<br>กรุณาเลือกช่วงวันเวลาใหม่');
   }
   const bk={id:genId(),carId:selectedCarId,name,dept,startDt:new Date(start).toISOString(),endDt:new Date(end).toISOString(),dest,reason,pin,status:'booked',createdAt:nowISO()};
+  const _fromPermit=_bookingFromPermit; if(_fromPermit) bk.fromPermit=true;   // ป้าย: จองจากใบออกนอกสถานที่ (ผ่อนกฎห้ามจองย้อนหลัง)
   db.bookings.unshift(bk);
   const _syncTs=new Date().toISOString(); db._lastSync=_syncTs;
   try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
@@ -2372,7 +2388,9 @@ function submitBooking(){
   document.getElementById('success-detail').innerHTML=`<b>${car.plate}</b> | ${name}<br>📅 ${fmt(start)} → ${fmt(end)}<br>📍 ${dest}<br>🏢 ${dept}`;
   document.getElementById('success-pin').textContent=pin;
   const _bookedCarId = selectedCarId; // บันทึกไว้ก่อน cancelBookingForm จะ reset
+  _bookingFromPermit=false;   // กัน cancelBookingForm พากลับเอง (จะกลับเองด้านล่างหลังจองสำเร็จ)
   cancelBookingForm();
+  if(_fromPermit){ _returnToPermit(bk.id); return; }
   openModal('modal-success');
   // ถ้าเป็นรถทดลองขับ ถามเรื่องน้ำมัน
   const bookedCar = db.cars.find(c=>c.id===_bookedCarId);
@@ -4558,7 +4576,114 @@ function getUcCar(){
   return sel.value;
 }
 
-function submitUseCar(){
+// ================= เช็กการจองรถก่อนสร้างใบออกนอกสถานที่ =================
+// ใบออกมีแค่วันที่ (ไม่มีเวลา) → ใช้เวลาปัจจุบันเทียบกับช่วงเวลาจอง ถ้าเป็นใบของวันนี้
+// เช็กก่อนบันทึกใบ จึงไม่มีการเขียน/ลบ Firebase ถ้าผู้ใช้กด "ไม่ใช่" หรือ "ยกเลิก"
+let _permitDraft=null, _bookingFromPermit=false, _permitJustBooked=null, _pgCtx=null;
+const PG_EARLY_MIN=30, PG_LATE_HOURS=12;
+const PG_FORMS={ uc:{prefix:'uc-',page:'usecart',nav:'nav-usecart',err:'uc-err'}, pf:{prefix:'pf-',page:'permit',nav:'nav-permit',err:'permit-form-err'} };
+function _pgTodayStr(){ const n=new Date(); return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'); }
+function _pgMatches(carId,dateStr){
+  const act=(db.bookings||[]).filter(b=>b.carId===carId&&b.status!=='returned'&&b.status!=='cancelled'&&b.returnStep!=='pending');
+  let r;
+  if(dateStr===_pgTodayStr()){
+    const now=Date.now();
+    r=act.filter(b=>{ const s=new Date(b.startDt).getTime(), e=new Date(b.endDt).getTime(); return now>=s-PG_EARLY_MIN*60000 && now<=e+PG_LATE_HOURS*3600000; });
+  } else {
+    const d0=new Date(dateStr+'T00:00:00').getTime(), d1=d0+86400000;
+    r=act.filter(b=>new Date(b.startDt).getTime()<d1 && new Date(b.endDt).getTime()>d0);
+  }
+  return r.sort((a,b)=>new Date(a.startDt)-new Date(b.startDt));
+}
+function _pgRange(b){
+  const t=x=>new Date(x).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const s=new Date(b.startDt), e=new Date(b.endDt);
+  return s.toDateString()===e.toDateString() ? t(s)+'–'+t(e)+' น.' : fmt(b.startDt)+' – '+fmt(b.endDt)+' น.';
+}
+function permitBookingGate(form,plate,name,dateStr,proceed){
+  const car=(db.cars||[]).find(c=>c.active&&c.plate===plate);
+  if(!car || carBlocked(car)) return proceed();     // รถส่วนตัว/รถนอกระบบ/รถซ่อม → ไม่เช็ก
+  const ms=_pgMatches(car.id,dateStr);
+  if(_permitJustBooked && _permitJustBooked.carId===car.id && ms.some(b=>b.id===_permitJustBooked.bookingId)){ _permitJustBooked=null; return proceed(); }
+  _pgCtx={form,car,name,dateStr,proceed,matches:ms};
+  const E=x=>String(x==null?'':x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const title=document.getElementById('pg-title'), body=document.getElementById('pg-body'), act=document.getElementById('pg-actions');
+  if(ms.length){
+    title.textContent='🔎 พบการจองรถ';
+    const nm=(name||'').trim();
+    const diff = nm && !ms.some(b=>(b.name||'').trim()===nm);
+    body.innerHTML='<div style="margin-bottom:8px">พบการจองรถ <b>'+E(car.plate)+'</b> ในชื่อ:</div>'
+      +ms.map(b=>'<div style="background:var(--g50,#f9fafb);border:1px solid var(--g200);border-radius:8px;padding:8px 10px;margin-bottom:6px"><b>'+E(b.name)+'</b>'+(b.dept?' ('+E(b.dept)+')':'')+'<br><span style="font-size:13px;color:var(--g600)">⏰ '+E(_pgRange(b))+(b.dest?' · 📍 '+E(b.dest):'')+'</span></div>').join('')
+      +(diff?'<div style="font-size:12.5px;color:#b45309;margin:6px 0">⚠️ ชื่อผู้ทำใบ ('+E(nm)+') ไม่ตรงกับผู้จอง</div>':'')
+      +'<div style="margin-top:8px"><b>ใบนี้ใช้ตามการจองนี้ใช่หรือไม่?</b></div>';
+    act.innerHTML='<button class="btn btn-gray" onclick="_pgNo()">ไม่ใช่</button><button class="btn btn-primary" onclick="_pgYes()">ใช่</button>';
+  } else {
+    title.textContent='⚠️ ยังไม่มีการจองรถ';
+    body.innerHTML='ยังไม่มีการจองรถคันนี้ (<b>'+E(car.plate)+'</b>) ในระบบในช่วงเวลานี้<br>ระบบจะพาท่านไปหน้าการจองรถ และนำข้อมูลที่กรอกไว้ไปใส่ให้ ท่านเพียงกรอกเวลาออก/เวลาคืน และรหัส PIN';
+    act.innerHTML='<button class="btn btn-gray" onclick="_pgCancel()">ยกเลิก</button><button class="btn btn-primary" onclick="_pgGoBooking()">ตกลง</button>';
+  }
+  openModal('modal-permit-gate');
+}
+function _pgYes(){ const c=_pgCtx; closeModal('modal-permit-gate'); _pgCtx=null; if(c) c.proceed(); }
+function _pgCancel(){ closeModal('modal-permit-gate'); _pgCtx=null; }
+function _pgNo(){
+  const c=_pgCtx; closeModal('modal-permit-gate'); _pgCtx=null;
+  if(!c) return;
+  const errEl=document.getElementById(PG_FORMS[c.form].err);
+  if(errEl){
+    const who=c.matches.map(b=>b.name+' '+_pgRange(b)).join(' / ');
+    errEl.textContent='❌ ยังไม่ได้สร้างใบ — รถ '+c.car.plate+' มีการจองของ '+who+' กรุณาติดต่อผู้จอง หรือเลือกรถคันอื่น (ข้อมูลที่กรอกยังอยู่ในฟอร์ม)';
+    errEl.style.background='var(--danger-light,#fee2e2)'; errEl.style.color='var(--danger,#dc2626)'; errEl.style.display='flex';
+  }
+}
+function _pdCapture(form){
+  const cfg=PG_FORMS[form], vals={};
+  document.querySelectorAll('#page-'+cfg.page+' [id^="'+cfg.prefix+'"]').forEach(el=>{
+    const tag=el.tagName; if(tag!=='INPUT'&&tag!=='SELECT'&&tag!=='TEXTAREA') return;
+    if(el.type==='file'||el.type==='button'||el.type==='submit') return;
+    vals[el.id]=(el.type==='checkbox'||el.type==='radio')?{checked:el.checked}:{value:el.value};
+  });
+  return vals;
+}
+function _pdRestore(d){
+  const cfg=PG_FORMS[d.form];
+  Object.keys(d.vals).forEach(id=>{ const el=document.getElementById(id); if(!el) return; const v=d.vals[id]; if('checked' in v) el.checked=v.checked; else el.value=v.value; });
+  const sel=document.getElementById(cfg.prefix+'car-select'), cu=document.getElementById(cfg.prefix+'car-custom');
+  if(sel && cu) cu.style.display = sel.value==='__other__' ? 'block' : 'none';
+  const errEl=document.getElementById(cfg.err); if(errEl) errEl.style.display='none';
+}
+function _pgGoBooking(){
+  const c=_pgCtx; closeModal('modal-permit-gate'); _pgCtx=null;
+  if(!c) return;
+  const cfg=PG_FORMS[c.form], g=id=>(document.getElementById(cfg.prefix+id)||{}).value||'';
+  _permitDraft={form:c.form, carId:c.car.id, vals:_pdCapture(c.form)};
+  const draftVals={name:g('name'),dept:g('dept'),loc:g('location'),reason:g('reason')};
+  _bookingFromPermit=true;
+  showPage('booking',document.getElementById('nav-booking'));
+  selectCar(c.car.id);
+  const set=(id,v)=>{const el=document.getElementById(id); if(el) el.value=v;};
+  set('f-name',draftVals.name); set('f-dept',draftVals.dept); set('f-dest',draftVals.loc); set('f-reason',draftVals.reason);
+  // เวลาออกตั้งต้น: ใบของวันนี้ = เวลาปัจจุบัน / ใบของวันอื่น = 08:00 ของวันนั้น  (เวลาคืนเว้นว่างให้กรอกเอง)
+  const now=new Date(); const L=x=>new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  set('f-start', c.dateStr===_pgTodayStr() ? L(now) : c.dateStr+'T08:00'); set('f-end','');
+  try{ checkConflict(); }catch(e){}
+}
+function _returnToPermit(bookingId){
+  const d=_permitDraft; _permitDraft=null;
+  if(!d) return;
+  const cfg=PG_FORMS[d.form];
+  showPage(cfg.page,document.getElementById(cfg.nav));
+  setTimeout(()=>{
+    _pdRestore(d);
+    if(bookingId){
+      _permitJustBooked={bookingId,carId:d.carId};
+      const errEl=document.getElementById(cfg.err);
+      if(errEl){ errEl.textContent='✅ จองรถเรียบร้อยแล้ว — กรุณากด "สร้างลิงก์ส่งหัวหน้าอนุมัติ" อีกครั้งเพื่อสร้างใบ'; errEl.style.background='var(--success-light,#dcfce7)'; errEl.style.color='var(--success,#059669)'; errEl.style.display='flex'; }
+    }
+  },200);
+}
+
+function submitUseCar(skipGate){
   const name=document.getElementById('uc-name').value.trim();
   const dept=document.getElementById('uc-dept').value.trim();
   const loc=document.getElementById('uc-location').value.trim();
@@ -4574,6 +4699,7 @@ function submitUseCar(){
   if(!name||!dept||!loc||!reason||!detail||!car||document.getElementById('uc-fuel').value===''||!date||!empSig){
     errEl.textContent='กรุณากรอกข้อมูลให้ครบทุกช่องที่มี *';errEl.style.display='flex';return;
   }
+  if(skipGate!==true) return permitBookingGate('uc',car,name,date,()=>submitUseCar(true));
   // ใช้ Firestore transaction กัน permitNo ชนกันเมื่อสร้างพร้อมกัน
   const permitId = 'p'+Date.now();
   const permitData = {
@@ -5392,12 +5518,12 @@ function _getItemKey(item){
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, fuelCards, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint} = item;
+    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit} = item;
   return JSON.stringify({id, status, returnStep, mileageIn, mileageOut, mileage, returnedBy,
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint});
+    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit});
 }
 
 function _getChanged(newItems, colName, idField='id'){
@@ -7740,7 +7866,7 @@ function getSelectedCar(){
   return sel.value;
 }
 
-function submitPermitForm(){
+function submitPermitForm(skipGate){
   const name=document.getElementById('pf-name').value.trim();
   const dept=document.getElementById('pf-dept').value.trim();
   const loc=document.getElementById('pf-location').value.trim();
@@ -7755,6 +7881,7 @@ function submitPermitForm(){
   errEl.style.display='none';
   if(!name||!dept||!loc||!reason||!detail||!car||document.getElementById('pf-fuel').value===''||!date||!empSigName)
     {errEl.textContent='กรุณากรอกข้อมูลให้ครบทุกช่องที่มี *';errEl.style.display='flex';return;}
+  if(skipGate!==true) return permitBookingGate('pf',car,name,date,()=>submitPermitForm(true));
   const permitId2 = 'p'+Date.now();
   const permitData2 = {
     id:permitId2, name, dept, location:loc, reason, detail,
