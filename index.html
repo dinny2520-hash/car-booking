@@ -1222,7 +1222,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261212-001'; // Force reload version
+const APP_VERSION = '20261212-002'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -4672,9 +4672,12 @@ function _returnToPermit(bookingId){
   const d=_permitDraft; _permitDraft=null;
   if(!d) return;
   const cfg=PG_FORMS[d.form];
+  const _top=()=>{ try{ if(document.activeElement&&document.activeElement.blur) document.activeElement.blur(); }catch(e){} window.scrollTo(0,0); document.documentElement.scrollTop=0; document.body.scrollTop=0; };
   showPage(cfg.page,document.getElementById(cfg.nav));
+  _top();   // กลับมาหน้าใบแล้วขึ้นบนสุดเลย (ไม่ค้างตำแหน่งกลางหน้าจากฟอร์มจอง)
   setTimeout(()=>{
     _pdRestore(d);
+    _top(); setTimeout(_top,150);
     if(bookingId){
       _permitJustBooked={bookingId,carId:d.carId};
       const errEl=document.getElementById(cfg.err);
