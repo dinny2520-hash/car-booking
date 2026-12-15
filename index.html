@@ -1222,7 +1222,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261212-002'; // Force reload version
+const APP_VERSION = '20261215-001'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -2438,6 +2438,7 @@ function goToPermitFromBooking(){
   const bk = db.bookings[0];
   if(!bk) { showPage('permit', document.getElementById('nav-permit')); return; }
   const car = db.cars.find(c=>c.id===bk.carId);
+  _permitJustBooked = {bookingId:bk.id, carId:bk.carId};   // ทำใบต่อจากการจองที่เพิ่งจอง → ไม่ต้องถามเช็กการจองซ้ำ
   showPage('usecart', document.getElementById('nav-usecart'));
   setTimeout(()=>{
     const setVal = (id, val) => { const el=document.getElementById(id); if(el) el.value=val; };
@@ -4587,13 +4588,21 @@ function _pgMatches(carId,dateStr){
   const act=(db.bookings||[]).filter(b=>b.carId===carId&&b.status!=='returned'&&b.status!=='cancelled'&&b.returnStep!=='pending');
   let r;
   if(dateStr===_pgTodayStr()){
-    const now=Date.now();
-    r=act.filter(b=>{ const s=new Date(b.startDt).getTime(), e=new Date(b.endDt).getTime(); return now>=s-PG_EARLY_MIN*60000 && now<=e+PG_LATE_HOURS*3600000; });
+    // วันนี้: นับการจองที่กำลังใช้/เลยเวลาคืนยังไม่คืน (≤12 ชม.) และการจองที่ยังไม่ถึงเวลาแต่เริ่มภายในวันนี้
+    const now=Date.now(), dayEnd=new Date(dateStr+'T00:00:00').getTime()+86400000;
+    r=act.filter(b=>{ const s=new Date(b.startDt).getTime(), e=new Date(b.endDt).getTime(); return now<=e+PG_LATE_HOURS*3600000 && s<dayEnd; });
   } else {
     const d0=new Date(dateStr+'T00:00:00').getTime(), d1=d0+86400000;
     r=act.filter(b=>new Date(b.startDt).getTime()<d1 && new Date(b.endDt).getTime()>d0);
   }
   return r.sort((a,b)=>new Date(a.startDt)-new Date(b.startDt));
+}
+function _pgPhase(b,dateStr){   // 'now' = อยู่ในช่วง/เลยเวลาคืน, 'later' = ยังไม่ถึงเวลา
+  return (dateStr===_pgTodayStr() && Date.now()>=new Date(b.startDt).getTime()-PG_EARLY_MIN*60000) ? 'now' : 'later';
+}
+function _pgUntil(b){
+  const m=Math.max(0,Math.round((new Date(b.startDt).getTime()-Date.now())/60000)), h=Math.floor(m/60), mm=m%60;
+  return 'อีก '+(h?h+' ชม. ':'')+mm+' นาที';
 }
 function _pgRange(b){
   const t=x=>new Date(x).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -4604,7 +4613,7 @@ function permitBookingGate(form,plate,name,dateStr,proceed){
   const car=(db.cars||[]).find(c=>c.active&&c.plate===plate);
   if(!car || carBlocked(car)) return proceed();     // รถส่วนตัว/รถนอกระบบ/รถซ่อม → ไม่เช็ก
   const ms=_pgMatches(car.id,dateStr);
-  if(_permitJustBooked && _permitJustBooked.carId===car.id && ms.some(b=>b.id===_permitJustBooked.bookingId)){ _permitJustBooked=null; return proceed(); }
+  if(_permitJustBooked && _permitJustBooked.carId===car.id && (db.bookings||[]).some(b=>b.id===_permitJustBooked.bookingId&&b.status!=='returned'&&b.status!=='cancelled')){ _permitJustBooked=null; return proceed(); }   // เพิ่งจองจากแอป (ปุ่มทำใบต่อจากการจอง / จองจากใบ) → ไม่ต้องถามซ้ำ
   _pgCtx={form,car,name,dateStr,proceed,matches:ms};
   const E=x=>String(x==null?'':x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
   const title=document.getElementById('pg-title'), body=document.getElementById('pg-body'), act=document.getElementById('pg-actions');
@@ -4613,7 +4622,7 @@ function permitBookingGate(form,plate,name,dateStr,proceed){
     const nm=(name||'').trim();
     const diff = nm && !ms.some(b=>(b.name||'').trim()===nm);
     body.innerHTML='<div style="margin-bottom:8px">พบการจองรถ <b>'+E(car.plate)+'</b> ในชื่อ:</div>'
-      +ms.map(b=>'<div style="background:var(--g50,#f9fafb);border:1px solid var(--g200);border-radius:8px;padding:8px 10px;margin-bottom:6px"><b>'+E(b.name)+'</b>'+(b.dept?' ('+E(b.dept)+')':'')+'<br><span style="font-size:13px;color:var(--g600)">⏰ '+E(_pgRange(b))+(b.dest?' · 📍 '+E(b.dest):'')+'</span></div>').join('')
+      +ms.map(b=>{ const ph=_pgPhase(b,dateStr); return '<div style="background:var(--g50,#f9fafb);border:1px solid var(--g200);border-radius:8px;padding:8px 10px;margin-bottom:6px"><b>'+E(b.name)+'</b>'+(b.dept?' ('+E(b.dept)+')':'')+'<br><span style="font-size:13px;color:var(--g600)">⏰ '+E(_pgRange(b))+(b.dest?' · 📍 '+E(b.dest):'')+'</span><br><span style="font-size:12.5px;font-weight:700;color:'+(ph==='now'?'#059669':'#b45309')+'">'+(ph==='now'?'🟢 อยู่ในช่วงเวลาจอง':'⏳ ยังไม่ถึงเวลา ('+E(_pgUntil(b))+')')+'</span></div>'; }).join('')
       +(diff?'<div style="font-size:12.5px;color:#b45309;margin:6px 0">⚠️ ชื่อผู้ทำใบ ('+E(nm)+') ไม่ตรงกับผู้จอง</div>':'')
       +'<div style="margin-top:8px"><b>ใบนี้ใช้ตามการจองนี้ใช่หรือไม่?</b></div>';
     act.innerHTML='<button class="btn btn-gray" onclick="_pgNo()">ไม่ใช่</button><button class="btn btn-primary" onclick="_pgYes()">ใช่</button>';
@@ -4627,6 +4636,19 @@ function permitBookingGate(form,plate,name,dateStr,proceed){
 function _pgYes(){ const c=_pgCtx; closeModal('modal-permit-gate'); _pgCtx=null; if(c) c.proceed(); }
 function _pgCancel(){ closeModal('modal-permit-gate'); _pgCtx=null; }
 function _pgNo(){
+  const c=_pgCtx;
+  if(!c){ closeModal('modal-permit-gate'); return; }
+  // ถ้าการจองที่พบทั้งหมด "ยังไม่ถึงเวลา" (ยังไม่มีใครใช้รถอยู่) → ถามว่าจะจองรถช่วงนี้ให้ตัวเองไหม ระบบจองจะเช็กชนเวลาให้
+  if(c.matches.length && c.matches.every(b=>_pgPhase(b,c.dateStr)==='later')){
+    const E=x=>String(x==null?'':x).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+    document.getElementById('pg-title').textContent='🚗 จองรถช่วงนี้ให้ตัวเอง?';
+    document.getElementById('pg-body').innerHTML='รถ <b>'+E(c.car.plate)+'</b> มีผู้จองไว้ภายหลัง ('+E(c.matches.map(b=>b.name+' '+_pgRange(b)).join(' / '))+') ยังไม่มีใครใช้อยู่ในตอนนี้<br>ต้องการให้ระบบพาไปจองรถช่วงนี้ให้ท่านไหม? (ต้องคืนก่อนเวลาที่เขาจอง ระบบจะเช็กให้) ข้อมูลที่กรอกไว้จะถูกนำไปใส่ให้';
+    document.getElementById('pg-actions').innerHTML='<button class="btn btn-gray" onclick="_pgNoFinal()">ยกเลิก</button><button class="btn btn-primary" onclick="_pgGoBooking()">ตกลง</button>';
+    return;
+  }
+  _pgNoFinal();
+}
+function _pgNoFinal(){
   const c=_pgCtx; closeModal('modal-permit-gate'); _pgCtx=null;
   if(!c) return;
   const errEl=document.getElementById(PG_FORMS[c.form].err);
