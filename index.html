@@ -608,10 +608,7 @@ tr:hover td{background:var(--g50)}
         <div class="form-row">
           <label>จำนวนน้ำมัน *</label>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <select id="pf-fuel-unit" onchange="onFuelUnitChange('pf')" style="padding:9px 12px;border:1.5px solid var(--g200);border-radius:7px;font-size:14px;font-family:inherit;outline:none">
-              <option value="baht">บาท</option>
-              <option value="liter">ลิตร</option>
-            </select>
+            <select id="pf-fuel-unit" style="display:none"><option value="baht">บาท</option></select><span style="font-size:14px;color:var(--g600)">บาท</span>
             <input type="number" id="pf-fuel" placeholder="กรอกจำนวน" min="0" step="0.01" style="flex:1;min-width:120px">
           </div>
           <div id="pf-fuel-calc" style="font-size:12px;color:var(--success);margin-top:4px;display:none"></div>
@@ -765,10 +762,7 @@ tr:hover td{background:var(--g50)}
         <div class="form-row">
           <label>จำนวนน้ำมัน *</label>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <select id="uc-fuel-unit" onchange="onFuelUnitChange('uc')" style="padding:9px 12px;border:1.5px solid var(--g200);border-radius:7px;font-size:14px;font-family:inherit;outline:none">
-              <option value="baht">บาท</option>
-              <option value="liter">ลิตร</option>
-            </select>
+            <select id="uc-fuel-unit" style="display:none"><option value="baht">บาท</option></select><span style="font-size:14px;color:var(--g600)">บาท</span>
             <input type="number" id="uc-fuel" placeholder="กรอกจำนวน" min="0" step="0.01" style="flex:1;min-width:120px">
           </div>
           <div id="uc-fuel-calc" style="font-size:12px;color:var(--success);margin-top:4px;display:none"></div>
@@ -1033,18 +1027,7 @@ tr:hover td{background:var(--g50)}
         <div id="permit-archive-list" style="max-height:400px;overflow-y:auto"></div>
       </div>
 
-      <div class="settings-section full-only">
-        <h3>⛽ ราคาน้ำมันปัจจุบัน</h3>
-        <div style="font-size:13px;color:var(--g600);margin-bottom:10px">ใช้คำนวณเมื่อผู้ใช้เลือกกรอกน้ำมันเป็นลิตร</div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <input type="number" id="fuel-price-input" placeholder="เช่น 40.50" min="0" step="0.01" style="width:140px;padding:8px 12px;border:1.5px solid var(--g200);border-radius:7px;font-size:14px;font-family:inherit">
-          <span style="font-size:13px;color:var(--g600)">บาท/ลิตร</span>
-          <button class="btn btn-primary btn-sm" onclick="saveFuelPrice()">บันทึกราคา</button>
-          <span id="fuel-price-display" style="font-size:13px;color:var(--success);font-weight:600"></span>
-        </div>
-      </div>
-
-      <div class="settings-section full-only">
+            <div class="settings-section full-only">
         <h3>🗄️ จัดการ Cache</h3>
         <div style="font-size:13px;color:var(--g600);margin-bottom:10px">Cache ลายเซ็นเก็บไว้ใน localStorage เพื่อให้พิมพ์ PDF เร็วขึ้น ลบได้ปลอดภัย ลายเซ็นจริงยังอยู่ใน Sheet</div>
         <button class="btn btn-outline btn-sm" onclick="clearSigCache()">🗑️ ล้าง Cache ลายเซ็น</button>
@@ -1234,7 +1217,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261219-005'; // Force reload version
+const APP_VERSION = '20261219-006'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -4762,6 +4745,9 @@ function billAtText(p){
 function toggleNewCar(pre){
   const on=document.getElementById(pre+'-newcar').checked;
   document.getElementById(pre+'-newcar-box').style.display=on?'block':'none';
+  const sel=document.getElementById(pre+'-car-select'), cus=document.getElementById(pre+'-car-custom');
+  if(on){ sel.value=''; sel.style.display='none'; cus.value=''; cus.style.display='none'; const h=document.getElementById(pre+'-car'); if(h) h.value=''; }
+  else { sel.style.display=''; }
 }
 function memoText(p){
   const a=[]; if(p&&p._memoData) a.push('ขอเบิกน้ำมัน'); if(p&&p._moveMemoData) a.push('เคลื่อนย้ายรถ');
@@ -6714,18 +6700,6 @@ function editFcValue(id){
 // ---- FUEL PRICE & UNIT ----
 function getFuelPrice(){
   return Number(db.fuelPrice||0);
-}
-
-function saveFuelPrice(){
-  const val = document.getElementById('fuel-price-input').value.trim();
-  if(!val||isNaN(val)){alert('กรุณากรอกราคาน้ำมันที่ถูกต้อง');return;}
-  db.fuelPrice = Number(val);
-  const _ts=new Date().toISOString(); db._lastSync=_ts;
-  try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
-  // sync fuelPrice ขึ้น Firebase
-  fbSetDoc('config','app',{fuelPrice:db.fuelPrice, adminPass:db.adminPass, staffPins:db.staffPins||{}, lastPermitNo:db.lastPermitNo||0, permitNoByYear:db.permitNoByYear||{}, updatedAt:_ts});
-  updateFuelPriceDisplay();
-  alert('✅ บันทึกราคาน้ำมัน ฿'+Number(val).toFixed(2)+'/ลิตร แล้ว');
 }
 
 function updateFuelPriceDisplay(){
@@ -9429,10 +9403,7 @@ function renderPrintPage(p, guardSig){
     <div class="form-row">
       <label>⛽ ต้องการเบิกน้ำมัน *</label>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <select id="fc-fuel-unit" onchange="onFuelUnitChange('fc')" style="padding:9px 12px;border:1.5px solid var(--g200);border-radius:7px;font-size:14px;font-family:inherit;outline:none">
-          <option value="baht">บาท</option>
-          <option value="liter">ลิตร</option>
-        </select>
+        <select id="fc-fuel-unit" style="display:none"><option value="baht">บาท</option></select><span style="font-size:14px;color:var(--g600)">บาท</span>
         <input type="number" id="fc-fuel" placeholder="กรอกจำนวน" min="0" step="0.01" style="flex:1;min-width:120px">
       </div>
       <div id="fc-fuel-calc" style="font-size:12px;color:var(--success);margin-top:4px;display:none"></div>
