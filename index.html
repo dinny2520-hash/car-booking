@@ -591,7 +591,12 @@ tr:hover td{background:var(--g50)}
       </div>
       <div class="form-row"><label>รายละเอียด *</label><input type="text" id="pf-detail" placeholder="เช่น สอบทฤษฎีของตรีเพชร"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
-        <div class="form-row"><label>ทะเบียนรถ *</label>
+        <div class="form-row"><label>ทะเบียนรถ * <label style="font-weight:600;color:#b45309;font-size:12px;margin-left:6px;cursor:pointer"><input type="checkbox" id="pf-newcar" onchange="toggleNewCar('pf')" style="width:auto;margin-right:3px">🆕 รถใหม่</label></label>
+          <div id="pf-newcar-box" style="display:none;background:#fff7ed;border:1.5px solid #fdba74;border-radius:8px;padding:8px;margin-bottom:6px">
+            <input type="text" id="pf-engineno" placeholder="เลขเครื่อง *" style="margin-bottom:6px">
+            <input type="text" id="pf-chassisno" placeholder="เลขแชสซีส์ *">
+            <div style="font-size:11px;color:#9a3412;margin-top:4px">รถใหม่: ผู้จัดการเซ็นแล้ว ต้องให้ธุรการสาขาเซ็นต่อ และพิมพ์ใบ 100% (ไม่มี QR)</div>
+          </div>
           <select id="pf-car-select" onchange="onCarSelectChange()" style="width:100%;padding:9px 12px;border:1.5px solid var(--g200);border-radius:7px;font-size:14px;font-family:inherit;outline:none;margin-bottom:6px">
             <option value="">-- เลือกรถบริษัท --</option>
             <option value="__other__">🚗 รถส่วนตัว (กรอกเอง)</option>
@@ -744,7 +749,12 @@ tr:hover td{background:var(--g50)}
       <div class="form-row"><label>รายละเอียด *</label><input type="text" id="uc-detail" placeholder="รายละเอียดเพิ่มเติม"></div>
 
       <div class="form-grid-2">
-        <div class="form-row"><label>ทะเบียนรถ *</label>
+        <div class="form-row"><label>ทะเบียนรถ * <label style="font-weight:600;color:#b45309;font-size:12px;margin-left:6px;cursor:pointer"><input type="checkbox" id="uc-newcar" onchange="toggleNewCar('uc')" style="width:auto;margin-right:3px">🆕 รถใหม่</label></label>
+          <div id="uc-newcar-box" style="display:none;background:#fff7ed;border:1.5px solid #fdba74;border-radius:8px;padding:8px;margin-bottom:6px">
+            <input type="text" id="uc-engineno" placeholder="เลขเครื่อง *" style="margin-bottom:6px">
+            <input type="text" id="uc-chassisno" placeholder="เลขแชสซีส์ *">
+            <div style="font-size:11px;color:#9a3412;margin-top:4px">รถใหม่: ผู้จัดการเซ็นแล้ว ต้องให้ธุรการสาขาเซ็นต่อ และพิมพ์ใบ 100% (ไม่มี QR)</div>
+          </div>
           <select id="uc-car-select" onchange="onUcCarChange()" style="width:100%;padding:9px 12px;border:1.5px solid var(--g200);border-radius:7px;font-size:14px;font-family:inherit;outline:none;margin-bottom:6px">
             <option value="">-- เลือกรถบริษัท --</option>
             <option value="__other__">🚗 รถส่วนตัว (กรอกเอง)</option>
@@ -812,7 +822,9 @@ tr:hover td{background:var(--g50)}
           <button class="btn btn-primary btn-sm" onclick="exportFuelReport()">📥 รายงานใบ permit</button>
           <button class="btn btn-outline btn-sm" onclick="exportCardReport()">💳 รายงานการใช้การ์ด</button>
           <button class="btn btn-outline btn-sm" onclick="exportCarUsageReport()">🚗 รายงานการใช้รถ</button>
+          <button class="btn btn-outline btn-sm" onclick="showMemoReportList()">📄 รายการ Memo (พิมพ์ย้อนหลัง)</button>
         </div>
+        <div id="memo-report-list"></div>
       </div>
 
       <div class="settings-section full-only">
@@ -1222,7 +1234,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261219-001'; // Force reload version
+const APP_VERSION = '20261219-003'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -4470,7 +4482,7 @@ async function exportFuelReport(){
   XLSX.utils.book_append_sheet(wb, plateWs, 'สรุปตามทะเบียน');
 
   // ชีตรายละเอียดทุกรายการ
-  const detailRows = [['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','รายละเอียด','ทะเบียนรถ','ค่าน้ำมัน (บาท)','เลขไมล์ออก','เลขไมล์กลับ','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ']];
+  const detailRows = [['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','รายละเอียด','ทะเบียนรถ','ค่าน้ำมัน (บาท)','เลขไมล์ออก','เลขไมล์กลับ','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ','Memo']];
   permits.sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(p=>{
     const m = getMileage(p);
     detailRows.push([
@@ -4479,17 +4491,17 @@ async function exportFuelReport(){
       m.mileageOut, m.mileageIn, m.distance,
       p.status==='approved'?'อนุมัติแล้ว':p.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',
       p.billNoFuel?'ไม่ได้เติมน้ำมัน':p.billReceived===true&&p.billActualAmount!=null?('รับบิล ฿'+Number(p.billActualAmount).toLocaleString('th-TH')):'',
-      p.billReceiptNo||'', billAtText(p), guardAckText(p)
+      p.billReceiptNo||'', billAtText(p), guardAckText(p), memoText(p)
     ]);
   });
   const detailWs = XLSX.utils.aoa_to_sheet(detailRows);
-  detailWs['!cols'] = [{wch:12},{wch:18},{wch:20},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34}];
+  detailWs['!cols'] = [{wch:12},{wch:18},{wch:20},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34},{wch:26}];
   XLSX.utils.book_append_sheet(wb, detailWs, 'รายละเอียด');
 
   // ชีตแยกตามแผนก
   Object.keys(byDept).sort().forEach(dept=>{
     const items = byDept[dept].sort((a,b)=>new Date(a.date)-new Date(b.date));
-    const rows = [['เลขที่ใบ PM','วันที่','ชื่อพนักงาน','แผนก','สถานที่','เหตุผล','รายละเอียด','ทะเบียนรถ','ค่าน้ำมัน (บาท)','เลขไมล์ออก','เลขไมล์กลับ','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ']];
+    const rows = [['เลขที่ใบ PM','วันที่','ชื่อพนักงาน','แผนก','สถานที่','เหตุผล','รายละเอียด','ทะเบียนรถ','ค่าน้ำมัน (บาท)','เลขไมล์ออก','เลขไมล์กลับ','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ','Memo']];
     let deptTotal=0, deptDist=0;
     items.forEach(p=>{
       const m = getMileage(p);
@@ -4497,14 +4509,14 @@ async function exportFuelReport(){
         Number(p.fuel)||0, m.mileageOut, m.mileageIn, m.distance,
         p.status==='approved'?'อนุมัติแล้ว':p.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',
         p.billNoFuel?'ไม่ได้เติมน้ำมัน':p.billReceived===true&&p.billActualAmount!=null?('รับบิล ฿'+Number(p.billActualAmount).toLocaleString('th-TH')):'',
-        p.billReceiptNo||'', billAtText(p), guardAckText(p)
+        p.billReceiptNo||'', billAtText(p), guardAckText(p), memoText(p)
       ]);
       deptTotal += Number(p.fuel)||0;
       deptDist += typeof m.distance==='number' ? m.distance : 0;
     });
     rows.push(['','','','','','รวม', '', deptTotal,'','', deptDist||'-','']);
     const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [{wch:12},{wch:12},{wch:20},{wch:16},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:18},{wch:18},{wch:34}];
+    ws['!cols'] = [{wch:12},{wch:12},{wch:20},{wch:16},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:18},{wch:18},{wch:34},{wch:26}];
     const safeName = dept.replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31) || 'แผนก';
     XLSX.utils.book_append_sheet(wb, ws, safeName);
   });
@@ -4516,32 +4528,32 @@ async function exportFuelReport(){
 
   // ชีตใบ permit แยกรถ
   if(carPermits.length){
-    const cRows=[['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','ทะเบียนรถ','ค่าน้ำมัน (บาท)','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ']];
+    const cRows=[['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','ทะเบียนรถ','ค่าน้ำมัน (บาท)','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ','Memo']];
     carPermits.sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(p=>{
       const m=getMileage(p);
       cRows.push([fmtPermitNo(p),p.date,p.dept||'-',p.name||'-',p.location||'-',p.reason||'-',p.car||'-',Number(p.fuel)||0,m.distance,
         p.status==='approved'?'อนุมัติแล้ว':p.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',
         p.billNoFuel?'ไม่ได้เติมน้ำมัน':p.billReceived===true&&p.billActualAmount!=null?('รับบิล ฿'+Number(p.billActualAmount).toLocaleString('th-TH')):'',
-        p.billReceiptNo||'', billAtText(p), guardAckText(p)
+        p.billReceiptNo||'', billAtText(p), guardAckText(p), memoText(p)
       ]);
     });
     const cWs=XLSX.utils.aoa_to_sheet(cRows);
-    cWs['!cols']=[{wch:12},{wch:16},{wch:20},{wch:18},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34}];
+    cWs['!cols']=[{wch:12},{wch:16},{wch:20},{wch:18},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34},{wch:26}];
     XLSX.utils.book_append_sheet(wb,cWs,'ใบ permit (รถ)');
   }
 
   // ชีตใบ permit แยกการ์ดน้ำมัน
   if(cardPermits.length){
-    const dRows=[['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','การ์ด/ทะเบียน','ค่าน้ำมัน (บาท)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ']];
+    const dRows=[['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','การ์ด/ทะเบียน','ค่าน้ำมัน (บาท)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ','Memo']];
     cardPermits.sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(p=>{
       dRows.push([fmtPermitNo(p),p.date,p.dept||'-',p.name||'-',p.location||'-',p.reason||'-',p.car||'-',Number(p.fuel)||0,
         p.status==='approved'?'อนุมัติแล้ว':p.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',
         p.billNoFuel?'ไม่ได้เติมน้ำมัน':p.billReceived===true&&p.billActualAmount!=null?('รับบิล ฿'+Number(p.billActualAmount).toLocaleString('th-TH')):'',
-        p.billReceiptNo||'', billAtText(p), guardAckText(p)
+        p.billReceiptNo||'', billAtText(p), guardAckText(p), memoText(p)
       ]);
     });
     const dWs=XLSX.utils.aoa_to_sheet(dRows);
-    dWs['!cols']=[{wch:12},{wch:16},{wch:20},{wch:18},{wch:22},{wch:22},{wch:16},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34}];
+    dWs['!cols']=[{wch:12},{wch:16},{wch:20},{wch:18},{wch:22},{wch:22},{wch:16},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34},{wch:26}];
     XLSX.utils.book_append_sheet(wb,dWs,'ใบ permit (การ์ด)');
   }
 
@@ -4745,13 +4757,53 @@ function billAtText(p){
   return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes());
 }
 
+// ================= รถใหม่ (ใบ PM ที่ต้องให้ธุรการสาขาเซ็นต่อ) =================
+// ใบรถใหม่: ผู้จัดการเซ็น = อนุมัติ (เหมือนใบปกติ) ธุรการสาขาเซ็นสดบนกระดาษที่พิมพ์ออกมา
+function toggleNewCar(pre){
+  const on=document.getElementById(pre+'-newcar').checked;
+  document.getElementById(pre+'-newcar-box').style.display=on?'block':'none';
+}
+function memoText(p){
+  const a=[]; if(p&&p._memoData) a.push('ขอเบิกน้ำมัน'); if(p&&p._moveMemoData) a.push('เคลื่อนย้ายรถ');
+  return a.length?'มี: '+a.join(', '):'';
+}
+// รายการใบ PM ที่มี Memo ตามช่วงวันที่ในหน้าสรุปรายงาน — พิมพ์ย้อนหลังได้ (ใช้ข้อมูลในเครื่อง ไม่อ่าน Firebase เพิ่ม)
+function showMemoReportList(){
+  const box=document.getElementById('memo-report-list'); if(!box) return;
+  const from=document.getElementById('fuel-report-from').value, to=document.getElementById('fuel-report-to').value;
+  const list=(db.permits||[]).filter(p=>(p._memoData||p._moveMemoData)&&(!from||p.date>=from)&&(!to||p.date<=to))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  if(!list.length){ box.innerHTML='<div style="font-size:13px;color:var(--g500);margin-top:10px">ไม่มีใบ PM ที่มี Memo ในช่วงวันที่นี้</div>'; return; }
+  box.innerHTML='<div style="font-size:13px;color:var(--g600);margin:10px 0 6px">พบ '+list.length+' ใบที่มี Memo</div>'+list.map(p=>
+    '<div class="card" style="margin-bottom:8px;padding:10px;font-size:13px"><div><b>'+fmtPermitNo(p)+'</b> · '+_calEsc(p.date||'')+' · '+_calEsc(p.name||'')+' · 🚗 '+_calEsc(p.car||'')+'</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+    +(p._memoData?'<button class="btn btn-outline btn-sm" style="background:#e8f5e9;border-color:#4caf50;color:#2e7d32" onclick="reprintFuelMemo(\''+p.id+'\')">📄 Memo ขอเบิกน้ำมัน</button>':'')
+    +(p._moveMemoData?'<button class="btn btn-outline btn-sm" style="background:#e3f2fd;border-color:#1976d2;color:#1565c0" onclick="reprintMoveMemo(\''+p.id+'\')">🚗 Memo เคลื่อนย้ายรถ</button>':'')
+    +'</div></div>').join('');
+}
+function newCarFields(pre){
+  const on=document.getElementById(pre+'-newcar')&&document.getElementById(pre+'-newcar').checked;
+  if(!on) return {on:false};
+  return {on:true, engineNo:document.getElementById(pre+'-engineno').value.trim(), chassisNo:document.getElementById(pre+'-chassisno').value.trim()};
+}
+function resetNewCar(pre){
+  const c=document.getElementById(pre+'-newcar'); if(c) c.checked=false;
+  const b=document.getElementById(pre+'-newcar-box'); if(b) b.style.display='none';
+  ['engineno','chassisno'].forEach(k=>{const e=document.getElementById(pre+'-'+k); if(e) e.value='';});
+}
+function isNewCarPermit(p){ return !!(p&&p.newCar); }
+function newCarInfoHtml(p){
+  return p.newCar ? '<div style="grid-column:1/-1;background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:6px 10px"><b>🆕 รถใหม่</b> · เลขเครื่อง: <b>'+_calEsc(p.engineNo||'-')+'</b> · เลขแชสซีส์: <b>'+_calEsc(p.chassisNo||'-')+'</b></div>' : '';
+}
+
 function submitUseCar(skipGate){
   const name=document.getElementById('uc-name').value.trim();
   const dept=document.getElementById('uc-dept').value.trim();
   const loc=document.getElementById('uc-location').value.trim();
   const reason=document.getElementById('uc-reason').value.trim();
   const detail=document.getElementById('uc-detail').value.trim();
-  const car=getUcCar();
+  const nc=newCarFields('uc');
+  const car=getUcCar()||(nc.on?'รถใหม่ (ยังไม่มีทะเบียน)':'');
   const cartype=document.getElementById('uc-cartype').value.trim();
   const fuel=getFuelBahtValue('uc');
   const date=document.getElementById('uc-date').value;
@@ -4761,7 +4813,8 @@ function submitUseCar(skipGate){
   if(!name||!dept||!loc||!reason||!detail||!car||document.getElementById('uc-fuel').value===''||!date||!empSig){
     errEl.textContent='กรุณากรอกข้อมูลให้ครบทุกช่องที่มี *';errEl.style.display='flex';return;
   }
-  if(skipGate!==true) return permitBookingGate('uc',car,name,date,()=>submitUseCar(true));
+  if(nc.on&&(!nc.engineNo||!nc.chassisNo)){errEl.textContent='รถใหม่: กรุณากรอกเลขเครื่องและเลขแชสซีส์ให้ครบ';errEl.style.display='flex';return;}
+  if(skipGate!==true) return nc.on ? submitUseCar(true) : permitBookingGate('uc',car,name,date,()=>submitUseCar(true));
   // ใช้ Firestore transaction กัน permitNo ชนกันเมื่อสร้างพร้อมกัน
   const permitId = 'p'+Date.now();
   const permitData = {
@@ -4771,6 +4824,7 @@ function submitUseCar(skipGate){
     status:'pending', createdAt:new Date().toISOString(),
     managerSig:null, approvedAt:null
   };
+  if(nc.on){ permitData.newCar=true; permitData.engineNo=nc.engineNo; permitData.chassisNo=nc.chassisNo; }
   const _yy=_permitYY(); permitData.permitYear=_yy;
 
   errEl.textContent='⏳ กำลังบันทึก...';
@@ -4804,6 +4858,7 @@ function submitUseCar(skipGate){
       document.getElementById('uc-car-select').value='';
       document.getElementById('uc-car-custom').value='';
       document.getElementById('uc-car-custom').style.display='none';
+      resetNewCar('uc');
       renderUcPermitList();
       copyLink(link);
       alert('✅ สร้างลิงก์สำเร็จ!\n\nลิงก์ถูกคัดลอกแล้ว ส่งให้หัวหน้าได้เลย:\n\n'+link);
@@ -4824,6 +4879,7 @@ function submitUseCar(skipGate){
       document.getElementById('uc-car-select').value='';
       document.getElementById('uc-car-custom').value='';
       document.getElementById('uc-car-custom').style.display='none';
+      resetNewCar('uc');
       renderUcPermitList();
       copyLink(link);
       alert('✅ สร้างลิงก์สำเร็จ!\n\nลิงก์ถูกคัดลอกแล้ว ส่งให้หัวหน้าได้เลย:\n\n'+link);
@@ -4844,6 +4900,7 @@ function submitUseCar(skipGate){
     document.getElementById('uc-car-select').value='';
     document.getElementById('uc-car-custom').value='';
     document.getElementById('uc-car-custom').style.display='none';
+    resetNewCar('uc');
     renderUcPermitList();
     copyLink(link);
     alert('✅ สร้างลิงก์สำเร็จ!\n\nลิงก์ถูกคัดลอกแล้ว ส่งให้หัวหน้าได้เลย:\n\n'+link);
@@ -5581,12 +5638,12 @@ function _getItemKey(item){
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, fuelCards, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, permitYear, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit} = item;
+    billReceived, billReceivedAt, permitNo, permitYear, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit, newCar, engineNo, chassisNo, _moveMemoData} = item;
   return JSON.stringify({id, status, returnStep, mileageIn, mileageOut, mileage, returnedBy,
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, permitYear, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit});
+    billReceived, billReceivedAt, permitNo, permitYear, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit, newCar, engineNo, chassisNo, _moveMemoData});
 }
 
 function _getChanged(newItems, colName, idField='id'){
@@ -7935,7 +7992,8 @@ function submitPermitForm(skipGate){
   const loc=document.getElementById('pf-location').value.trim();
   const reason=document.getElementById('pf-reason').value.trim();
   const detail=document.getElementById('pf-detail').value.trim();
-  const car=getSelectedCar();
+  const nc=newCarFields('pf');
+  const car=getSelectedCar()||(nc.on?'รถใหม่ (ยังไม่มีทะเบียน)':'');
   const cartype=document.getElementById('pf-cartype').value.trim();
   const fuel=getFuelBahtValue('pf');
   const date=document.getElementById('pf-date').value;
@@ -7944,7 +8002,8 @@ function submitPermitForm(skipGate){
   errEl.style.display='none';
   if(!name||!dept||!loc||!reason||!detail||!car||document.getElementById('pf-fuel').value===''||!date||!empSigName)
     {errEl.textContent='กรุณากรอกข้อมูลให้ครบทุกช่องที่มี *';errEl.style.display='flex';return;}
-  if(skipGate!==true) return permitBookingGate('pf',car,name,date,()=>submitPermitForm(true));
+  if(nc.on&&(!nc.engineNo||!nc.chassisNo)){errEl.textContent='รถใหม่: กรุณากรอกเลขเครื่องและเลขแชสซีส์ให้ครบ';errEl.style.display='flex';return;}
+  if(skipGate!==true) return nc.on ? submitPermitForm(true) : permitBookingGate('pf',car,name,date,()=>submitPermitForm(true));
   const permitId2 = 'p'+Date.now();
   const permitData2 = {
     id:permitId2, name, dept, location:loc, reason, detail,
@@ -7953,6 +8012,7 @@ function submitPermitForm(skipGate){
     status:'pending', createdAt:new Date().toISOString(),
     managerSig:null, approvedAt:null
   };
+  if(nc.on){ permitData2.newCar=true; permitData2.engineNo=nc.engineNo; permitData2.chassisNo=nc.chassisNo; }
   const link2 = location.origin+location.pathname+'?approve='+permitId2;
   errEl.textContent='⏳ กำลังบันทึก...';
   errEl.style.background='var(--warning-light)';errEl.style.color='var(--warning)';errEl.style.display='flex';
@@ -7973,6 +8033,7 @@ function submitPermitForm(skipGate){
     document.getElementById('pf-car-custom').value='';
     document.getElementById('pf-car-custom').style.display='none';
     document.getElementById('pf-car').value='';
+    resetNewCar('pf');
     syncNow();
     errEl.style.display='none';
     renderPermitList();
@@ -8383,6 +8444,7 @@ function loadApprovalPage(permitId){
         <div><span style="color:var(--g600)">น้ำมัน:</span> <b>${p.fuel} บาท</b></div>
         <div><span style="color:var(--g600)">วันที่:</span> ${p.date}</div>
         <div><span style="color:var(--g600)">ลายเซ็นพนักงาน:</span> <b>${p.empSig||''}</b></div>
+        ${newCarInfoHtml(p)}
       </div>
     </div>`;
   requestAnimationFrame(()=>{
@@ -8436,10 +8498,11 @@ function submitApproval(){
     }
     const approvedAt=new Date().toISOString();
     const next={...p, status:'approved', managerSig:sig, approvedAt};   // ยังไม่แตะข้อมูลในเครื่องจนกว่าจะบันทึกสำเร็จ
+    const sigDocId=id+'_mgr';
     try{
       const save=(async()=>{
         await fbSetDoc('permits', p.id, {...next, updatedAt:approvedAt});
-        await fbSetDoc('signatures', id+'_mgr', {id:id+'_mgr', sig});
+        await fbSetDoc('signatures', sigDocId, {id:sigDocId, sig});
         // อ่านกลับจากเซิร์ฟเวอร์ เพื่อยืนยันว่าสถานะอนุมัติถูกบันทึกจริง
         const chk=await _fbDb.collection('permits').doc(p.id).get({source:'server'});
         if(!chk.exists || chk.data().status!=='approved') throw new Error('verify-failed');
@@ -8529,7 +8592,7 @@ function showPrintPage(permitId){
 
   // ถ้า รปภ. รับทราบแล้ว ให้ดึงลายเซ็น รปภ. มาแสดงในช่อง "รปภ.ลงนามขาออก" ด้วย
   const finish=()=>{
-    if(p.guardAckAt) fetchGuardSig(permitId, g=>renderPrintPage(p, g));
+    if(p.guardAckAt && !p.newCar) fetchGuardSig(permitId, g=>renderPrintPage(p, g));
     else renderPrintPage(p);
   };
 
@@ -9031,7 +9094,7 @@ function renderPrintPage(p, guardSig){
     : '';
   // ใบที่ค่าน้ำมัน 0 บาท: แนบ QR ให้ รปภ. สแกนรับทราบตอนออกนอกบริษัท (ช่อง "รปภ.ลงนามขาออก")
   const guardAcked = !!p.guardAckAt;
-  const guardQr = (!guardAcked && needsGuardQr(p)) ? guardQrSvg(p.id) : '';   // รับทราบแล้วไม่ต้องมี QR อีก
+  const guardQr = (!guardAcked && !p.newCar && needsGuardQr(p)) ? guardQrSvg(p.id) : '';   // รถใหม่: ไม่มี QR ต้องพิมพ์ 100%
   const sigH = guardQr ? '26mm' : '22mm';   // ใบ 0 บาทไม่มีบรรทัดหมายเหตุบิล จึงเอาความสูงมาเพิ่มช่องนี้ ไม่ดันใบล้นหน้า
   // รับทราบแล้ว: แสดงลายเซ็น รปภ. + สาขา/วันที่ ในช่อง และเวลาในช่อง "เวลา :"
   const _gd = guardAcked ? new Date(p.guardAckAt) : null;
@@ -9076,17 +9139,19 @@ function renderPrintPage(p, guardSig){
     +'<tr><td style="padding:2mm 0"><b>สถานที่ปฏิบัติงาน:</b></td><td style="padding:2mm 3mm">'+p.location+'</td><td style="padding:2mm 0"><b>เหตุผล:</b></td><td style="padding:2mm 3mm">'+p.reason+'</td></tr>'
     +'<tr><td style="padding:2mm 0"><b>รายละเอียด:</b></td><td colspan="3" style="padding:2mm 3mm">'+p.detail+'</td></tr>'
     +'<tr><td style="padding:2mm 0"><b>ทะเบียนรถ:</b></td><td style="padding:2mm 3mm">'+p.car+'&nbsp;&nbsp;ประเภทรถ:'+(p.cartype||'0')+'</td><td style="padding:2mm 0"><b>จำนวนเงิน:</b></td><td style="padding:2mm 3mm">'+p.fuel+'&nbsp;&nbsp;บาท'+(Number(p.fuel)>0?'<div style="font-size:8pt;color:#c0392b;margin-top:1mm">*กรณีเติมน้ำมัน กรุณานำบิลส่งคืนภายในไม่เกิน 3 วัน*</div>':'')+'</td></tr>'
+    +(p.newCar?'<tr><td style="padding:2mm 0"><b>เลขเครื่อง:</b></td><td style="padding:2mm 3mm">'+_calEsc(p.engineNo||'')+'</td><td style="padding:2mm 0"><b>เลขแชสซีส์:</b></td><td style="padding:2mm 3mm">'+_calEsc(p.chassisNo||'')+'</td></tr>':'')
     +'</table>'
     +'<table style="width:100%;border-collapse:collapse;border:1.5px solid #333;font-size:10pt;table-layout:fixed">'
-    +'<colgroup><col style="width:25%"><col style="width:25%"><col style="width:25%"><col style="width:25%"></colgroup>'
-    +'<tr><td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">ขอแสดงความนับถือ</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">อนุมัติออกนอกสถานที่</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">อนุมัติน้ำมัน</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">รปภ.ลงนามขาออก</td></tr>'
+    +'<colgroup>'+(p.newCar?'<col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%"><col style="width:20%">':'<col style="width:25%"><col style="width:25%"><col style="width:25%"><col style="width:25%">')+'</colgroup>'
+    +'<tr><td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">ขอแสดงความนับถือ</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">อนุมัติออกนอกสถานที่</td>'+(p.newCar?'<td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">อนุมัติออกนอกสถานที่</td>':'')+'<td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">อนุมัติน้ำมัน</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center;font-weight:700">รปภ.ลงนามขาออก</td></tr>'
     +'<tr>'
     +'<td style="border:1.5px solid #333;height:'+sigH+';text-align:center;vertical-align:bottom;padding:3px 6px"><div style="font-size:11pt;color:#111;padding-bottom:2px">'+(p.empSig||'')+'</div><div style="border-top:1px solid #666;padding-top:1px">&nbsp;</div></td>'
     +'<td style="border:1.5px solid #333;height:'+sigH+';text-align:center;vertical-align:bottom;padding:3px 6px;overflow:hidden">'+managerSigHtml+'<div style="border-top:1px solid #666;padding-top:1px">&nbsp;</div></td>'
+    +(p.newCar?'<td style="border:1.5px solid #333;height:'+sigH+';text-align:center;vertical-align:bottom;padding:3px 6px;overflow:hidden">'+'<div style="border-top:1px solid #666;padding-top:1px">&nbsp;</div></td>':'')
     +'<td style="border:1.5px solid #333;height:'+sigH+';vertical-align:bottom;padding:3px 6px"><div style="border-top:1px solid #666">&nbsp;</div></td>'
     +guardCell
     +'</tr>'
-    +'<tr><td style="border:1.5px solid #333;padding:4px 6px;text-align:center">พนักงาน</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center">ผู้จัดการแผนก/หัวหน้าแผนก</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center">เจ้าหน้าที่</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center">เวลา : <span style="border-bottom:1px solid #333;display:inline-block;width:20mm">'+(guardTime||'&nbsp;')+'</span></td></tr>'
+    +'<tr><td style="border:1.5px solid #333;padding:4px 6px;text-align:center">พนักงาน</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center">ผู้จัดการแผนก/หัวหน้าแผนก</td>'+(p.newCar?'<td style="border:1.5px solid #333;padding:4px 6px;text-align:center">ธุรการสาขา</td>':'')+'<td style="border:1.5px solid #333;padding:4px 6px;text-align:center">เจ้าหน้าที่</td><td style="border:1.5px solid #333;padding:4px 6px;text-align:center">เวลา : <span style="border-bottom:1px solid #333;display:inline-block;width:20mm">'+(guardTime||'&nbsp;')+'</span></td></tr>'
     +'</table>'
     +'<div style="text-align:right;font-size:9pt;margin-top:3mm;color:#555">'+footer+'</div>'
     +'</div>';
