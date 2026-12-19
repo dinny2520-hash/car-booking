@@ -1217,7 +1217,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261219-006'; // Force reload version
+const APP_VERSION = '20261219-007'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -1262,6 +1262,7 @@ function ensureXLSX(){
     sc.onload=()=>res(!!window.XLSX);
     sc.onerror=()=>{ _xlsxPromise=null; sc.remove(); res(false); };
     document.head.appendChild(sc);
+    setTimeout(()=>{ if(!window.XLSX){ _xlsxPromise=null; try{sc.remove();}catch(e){} res(false); } }, 20000);   // โหลดค้าง → แจ้งแทนเงียบ
   });
   return _xlsxPromise;
 }
@@ -4287,10 +4288,10 @@ async function exportCarUsageReport(){
   let archiveBookings = [];
   if(_fbReady){
     try{
-      const snap = await _fbDb.collection('bookingArchive')
+      const snap = await Promise.race([_fbDb.collection('bookingArchive')
         .where('startDt','>=',fromVal)
         .where('startDt','<=',toVal+'T23:59:59')
-        .get();
+        .get(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),8000))]);
       archiveBookings = snap.docs.map(d=>({...d.data(), _archived:true}));
     }catch(e){ console.warn('bookingArchive fetch error:', e); }
   }
@@ -4357,10 +4358,10 @@ async function exportFuelReport(){
   let archivePermits = [];
   if(_fbReady){
     try{
-      const snap = await _fbDb.collection('permitArchive')
+      const snap = await Promise.race([_fbDb.collection('permitArchive')
         .where('date','>=',fromVal)
         .where('date','<=',toVal)
-        .get();
+        .get(), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),8000))]);
       archivePermits = snap.docs.map(d=>({...d.data(), _archived:true}));
     }catch(e){ console.warn('permitArchive fetch error:', e); }
   }
@@ -4544,6 +4545,14 @@ async function exportFuelReport(){
   XLSX.writeFile(wb, filename);
 }
 
+// ปุ่มรายงาน: ถ้าเกิดข้อผิดพลาดให้แจ้งบนจอ (เดิมเงียบ) เพื่อรู้สาเหตุ
+['exportFuelReport','exportCardReport','exportCarUsageReport'].forEach(n=>{
+  const orig=window[n]; if(typeof orig!=='function') return;
+  window[n]=async function(){
+    try{ return await orig.apply(this,arguments); }
+    catch(e){ console.error(n,e); alert('❌ ดึงรายงานไม่สำเร็จ\n'+(e&&e.message?e.message:e)+'\n(รายงาน: '+n+')'); }
+  };
+});
 function initUseCar(){
   const sel=document.getElementById('uc-car-select');
   if(sel){
