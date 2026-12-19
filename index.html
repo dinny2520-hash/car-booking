@@ -1222,7 +1222,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261215-001'; // Force reload version
+const APP_VERSION = '20261219-001'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -1837,6 +1837,7 @@ async function _smartPull(sinceTs){
         if(fbConfig.fuelPrice !== undefined) db.fuelPrice = fbConfig.fuelPrice;
         if(fbConfig.staffPins) db.staffPins = fbConfig.staffPins;
         if(fbConfig.lastPermitNo !== undefined) db.lastPermitNo = Math.max(db.lastPermitNo||0, fbConfig.lastPermitNo||0);
+        _mergePermitCounters(fbConfig);
       }
     } else {
       // Incremental pull — merge local + Firebase
@@ -1884,6 +1885,7 @@ async function _smartPull(sinceTs){
         if(fbConfig.fuelPrice !== undefined) db.fuelPrice = fbConfig.fuelPrice;
         if(fbConfig.staffPins) db.staffPins = fbConfig.staffPins;
         if(fbConfig.lastPermitNo !== undefined) db.lastPermitNo = Math.max(db.lastPermitNo||0, fbConfig.lastPermitNo||0);
+        _mergePermitCounters(fbConfig);
       }
     }
 
@@ -3134,7 +3136,7 @@ async function renderGuardPins(force){
 function _guardDetailHtml(p){
   const E=_calEsc;
   return '<div style="padding:12px;background:var(--g50);border-radius:10px;font-size:14px;line-height:1.8;margin-bottom:10px">'
-    +(p.permitNo?'<div>🧾 ใบที่ <b>'+E(p.permitNo)+'</b></div>':'')
+    +(p.permitNo?'<div>🧾 ใบที่ <b>'+E(fmtPermitNo(p))+'</b></div>':'')
     +'<div>👤 <b>'+E(p.name)+'</b>'+(p.dept?' · '+E(p.dept):'')+'</div>'
     +'<div>🚗 '+E(p.car||'-')+'</div>'
     +'<div>📍 '+E(p.location||'-')+'</div>'
@@ -4468,41 +4470,41 @@ async function exportFuelReport(){
   XLSX.utils.book_append_sheet(wb, plateWs, 'สรุปตามทะเบียน');
 
   // ชีตรายละเอียดทุกรายการ
-  const detailRows = [['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','รายละเอียด','ทะเบียนรถ','ค่าน้ำมัน (บาท)','เลขไมล์ออก','เลขไมล์กลับ','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','รปภ.รับทราบ']];
+  const detailRows = [['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','รายละเอียด','ทะเบียนรถ','ค่าน้ำมัน (บาท)','เลขไมล์ออก','เลขไมล์กลับ','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ']];
   permits.sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(p=>{
     const m = getMileage(p);
     detailRows.push([
-      p.permitNo||'-', p.date, p.dept||'-', p.name||'-', p.location||'-', p.reason||'-', p.detail||'-',
+      fmtPermitNo(p), p.date, p.dept||'-', p.name||'-', p.location||'-', p.reason||'-', p.detail||'-',
       p.car||'-', Number(p.fuel)||0,
       m.mileageOut, m.mileageIn, m.distance,
       p.status==='approved'?'อนุมัติแล้ว':p.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',
       p.billNoFuel?'ไม่ได้เติมน้ำมัน':p.billReceived===true&&p.billActualAmount!=null?('รับบิล ฿'+Number(p.billActualAmount).toLocaleString('th-TH')):'',
-      p.billReceiptNo||'', guardAckText(p)
+      p.billReceiptNo||'', billAtText(p), guardAckText(p)
     ]);
   });
   const detailWs = XLSX.utils.aoa_to_sheet(detailRows);
-  detailWs['!cols'] = [{wch:12},{wch:18},{wch:20},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:14},{wch:14},{wch:34}];
+  detailWs['!cols'] = [{wch:12},{wch:18},{wch:20},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34}];
   XLSX.utils.book_append_sheet(wb, detailWs, 'รายละเอียด');
 
   // ชีตแยกตามแผนก
   Object.keys(byDept).sort().forEach(dept=>{
     const items = byDept[dept].sort((a,b)=>new Date(a.date)-new Date(b.date));
-    const rows = [['เลขที่ใบ PM','วันที่','ชื่อพนักงาน','แผนก','สถานที่','เหตุผล','รายละเอียด','ทะเบียนรถ','ค่าน้ำมัน (บาท)','เลขไมล์ออก','เลขไมล์กลับ','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','รปภ.รับทราบ']];
+    const rows = [['เลขที่ใบ PM','วันที่','ชื่อพนักงาน','แผนก','สถานที่','เหตุผล','รายละเอียด','ทะเบียนรถ','ค่าน้ำมัน (บาท)','เลขไมล์ออก','เลขไมล์กลับ','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ']];
     let deptTotal=0, deptDist=0;
     items.forEach(p=>{
       const m = getMileage(p);
-      rows.push([p.permitNo||'-', p.date, p.name||'-', p.dept||'-', p.location||'-', p.reason||'-', p.detail||'-', p.car||'-',
+      rows.push([fmtPermitNo(p), p.date, p.name||'-', p.dept||'-', p.location||'-', p.reason||'-', p.detail||'-', p.car||'-',
         Number(p.fuel)||0, m.mileageOut, m.mileageIn, m.distance,
         p.status==='approved'?'อนุมัติแล้ว':p.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',
         p.billNoFuel?'ไม่ได้เติมน้ำมัน':p.billReceived===true&&p.billActualAmount!=null?('รับบิล ฿'+Number(p.billActualAmount).toLocaleString('th-TH')):'',
-        p.billReceiptNo||'', guardAckText(p)
+        p.billReceiptNo||'', billAtText(p), guardAckText(p)
       ]);
       deptTotal += Number(p.fuel)||0;
       deptDist += typeof m.distance==='number' ? m.distance : 0;
     });
     rows.push(['','','','','','รวม', '', deptTotal,'','', deptDist||'-','']);
     const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!cols'] = [{wch:12},{wch:12},{wch:20},{wch:16},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:18},{wch:34}];
+    ws['!cols'] = [{wch:12},{wch:12},{wch:20},{wch:16},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:18},{wch:18},{wch:34}];
     const safeName = dept.replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31) || 'แผนก';
     XLSX.utils.book_append_sheet(wb, ws, safeName);
   });
@@ -4514,32 +4516,32 @@ async function exportFuelReport(){
 
   // ชีตใบ permit แยกรถ
   if(carPermits.length){
-    const cRows=[['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','ทะเบียนรถ','ค่าน้ำมัน (บาท)','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','รปภ.รับทราบ']];
+    const cRows=[['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','ทะเบียนรถ','ค่าน้ำมัน (บาท)','ระยะทาง (กม.)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ']];
     carPermits.sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(p=>{
       const m=getMileage(p);
-      cRows.push([p.permitNo||'-',p.date,p.dept||'-',p.name||'-',p.location||'-',p.reason||'-',p.car||'-',Number(p.fuel)||0,m.distance,
+      cRows.push([fmtPermitNo(p),p.date,p.dept||'-',p.name||'-',p.location||'-',p.reason||'-',p.car||'-',Number(p.fuel)||0,m.distance,
         p.status==='approved'?'อนุมัติแล้ว':p.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',
         p.billNoFuel?'ไม่ได้เติมน้ำมัน':p.billReceived===true&&p.billActualAmount!=null?('รับบิล ฿'+Number(p.billActualAmount).toLocaleString('th-TH')):'',
-        p.billReceiptNo||'', guardAckText(p)
+        p.billReceiptNo||'', billAtText(p), guardAckText(p)
       ]);
     });
     const cWs=XLSX.utils.aoa_to_sheet(cRows);
-    cWs['!cols']=[{wch:12},{wch:16},{wch:20},{wch:18},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:20},{wch:14},{wch:14},{wch:34}];
+    cWs['!cols']=[{wch:12},{wch:16},{wch:20},{wch:18},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34}];
     XLSX.utils.book_append_sheet(wb,cWs,'ใบ permit (รถ)');
   }
 
   // ชีตใบ permit แยกการ์ดน้ำมัน
   if(cardPermits.length){
-    const dRows=[['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','การ์ด/ทะเบียน','ค่าน้ำมัน (บาท)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','รปภ.รับทราบ']];
+    const dRows=[['เลขที่ใบ PM','วันที่','แผนก','ชื่อพนักงาน','สถานที่','เหตุผล','การ์ด/ทะเบียน','ค่าน้ำมัน (บาท)','สถานะ','หมายเหตุ','เลขที่บิลน้ำมัน','วันที่-เวลารับบิล','รปภ.รับทราบ']];
     cardPermits.sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(p=>{
-      dRows.push([p.permitNo||'-',p.date,p.dept||'-',p.name||'-',p.location||'-',p.reason||'-',p.car||'-',Number(p.fuel)||0,
+      dRows.push([fmtPermitNo(p),p.date,p.dept||'-',p.name||'-',p.location||'-',p.reason||'-',p.car||'-',Number(p.fuel)||0,
         p.status==='approved'?'อนุมัติแล้ว':p.status==='rejected'?'ไม่อนุมัติ':'รออนุมัติ',
         p.billNoFuel?'ไม่ได้เติมน้ำมัน':p.billReceived===true&&p.billActualAmount!=null?('รับบิล ฿'+Number(p.billActualAmount).toLocaleString('th-TH')):'',
-        p.billReceiptNo||'', guardAckText(p)
+        p.billReceiptNo||'', billAtText(p), guardAckText(p)
       ]);
     });
     const dWs=XLSX.utils.aoa_to_sheet(dRows);
-    dWs['!cols']=[{wch:12},{wch:16},{wch:20},{wch:18},{wch:22},{wch:22},{wch:16},{wch:14},{wch:20},{wch:14},{wch:14},{wch:34}];
+    dWs['!cols']=[{wch:12},{wch:16},{wch:20},{wch:18},{wch:22},{wch:22},{wch:16},{wch:14},{wch:20},{wch:14},{wch:14},{wch:18},{wch:34}];
     XLSX.utils.book_append_sheet(wb,dWs,'ใบ permit (การ์ด)');
   }
 
@@ -4708,6 +4710,41 @@ function _returnToPermit(bookingId){
   },200);
 }
 
+// ================= เลขที่ใบ PM แบบรายปี (0001/27) =================
+// permitNo ยังเก็บเป็นตัวเลข + ฟิลด์ permitYear (เลข 2 หลักของ ค.ศ. เช่น '27') เริ่ม 0001 ใหม่ทุกปี
+// ใบเก่าที่ยังไม่มี permitYear ใช้ปีจากวันที่สร้างใบ (ของปี 2026 จึงแสดง /26)
+const PERMIT_LEGACY_YY='26';   // ตัวนับเดิม (lastPermitNo) เป็นของปี 2026
+function _permitYY(d){ const dt=d?new Date(d):new Date(); return String((isNaN(dt)?new Date():dt).getFullYear()%100).padStart(2,'0'); }
+function permitYearOf(p){ return (p&&p.permitYear) ? String(p.permitYear) : _permitYY((p&&(p.createdAt||p.date))||null); }
+function fmtPermitNo(p){ return (p&&p.permitNo) ? String(p.permitNo).padStart(4,'0')+'/'+permitYearOf(p) : '-'; }
+function permitNoMatch(p,kw){ if(!p||!p.permitNo||!kw) return false; kw=String(kw).toLowerCase(); return String(p.permitNo).includes(kw) || fmtPermitNo(p).toLowerCase().includes(kw); }
+function _nextPermitNo(yy,cfg){
+  cfg=cfg||{};
+  const by=cfg.permitNoByYear||{}, lby=db.permitNoByYear||{};
+  let base=Math.max(Number(by[yy])||0, Number(lby[yy])||0);
+  if(yy===PERMIT_LEGACY_YY) base=Math.max(base, Number(cfg.lastPermitNo)||0, Number(db.lastPermitNo)||0);
+  const localMax=(db.permits||[]).filter(x=>permitYearOf(x)===yy).reduce((m,x)=>Math.max(m,x.permitNo||0),0);
+  return Math.max(base,localMax)+1;
+}
+function _applyPermitCounter(yy,n){
+  db.permitNoByYear=db.permitNoByYear||{};
+  db.permitNoByYear[yy]=Math.max(Number(db.permitNoByYear[yy])||0,n);
+  if(yy===PERMIT_LEGACY_YY) db.lastPermitNo=Math.max(db.lastPermitNo||0,n);   // เครื่องเวอร์ชันเก่ายังอ่านค่านี้ได้
+}
+function _mergePermitCounters(fbConfig){
+  if(fbConfig && fbConfig.permitNoByYear){
+    db.permitNoByYear=db.permitNoByYear||{};
+    Object.keys(fbConfig.permitNoByYear).forEach(k=>{ db.permitNoByYear[k]=Math.max(Number(db.permitNoByYear[k])||0, Number(fbConfig.permitNoByYear[k])||0); });
+  }
+}
+// รูปแบบวันที่-เวลารับบิลสำหรับ Excel: 2026-12-19 14:32
+function billAtText(p){
+  if(!p || p.billReceived!==true || !p.billReceivedAt) return '';
+  const d=new Date(p.billReceivedAt); if(isNaN(d)) return '';
+  const z=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+' '+z(d.getHours())+':'+z(d.getMinutes());
+}
+
 function submitUseCar(skipGate){
   const name=document.getElementById('uc-name').value.trim();
   const dept=document.getElementById('uc-dept').value.trim();
@@ -4734,6 +4771,7 @@ function submitUseCar(skipGate){
     status:'pending', createdAt:new Date().toISOString(),
     managerSig:null, approvedAt:null
   };
+  const _yy=_permitYY(); permitData.permitYear=_yy;
 
   errEl.textContent='⏳ กำลังบันทึก...';
   errEl.style.background='var(--warning-light)';errEl.style.color='var(--warning)';errEl.style.display='flex';
@@ -4744,11 +4782,13 @@ function submitUseCar(skipGate){
     const configRef = _fbDb.collection('config').doc('app');
     _fbDb.runTransaction(async tx=>{
       const snap = await tx.get(configRef);
-      const currentNo = snap.exists ? (snap.data().lastPermitNo||0) : 0;
-      const newPermitNo = Math.max(currentNo, (db.permits||[]).reduce((m,p)=>Math.max(m,p.permitNo||0),0)) + 1;
-      tx.set(configRef, {lastPermitNo: newPermitNo, updatedAt: new Date().toISOString()}, {merge:true});
+      const cfg = snap.exists ? snap.data() : {};
+      const newPermitNo = _nextPermitNo(_yy, cfg);
+      const upd = {permitNoByYear:{[_yy]:newPermitNo}, updatedAt:new Date().toISOString()};
+      if(_yy===PERMIT_LEGACY_YY) upd.lastPermitNo = newPermitNo;
+      tx.set(configRef, upd, {merge:true});
       permitData.permitNo = newPermitNo;
-      db.lastPermitNo = newPermitNo;
+      _applyPermitCounter(_yy,newPermitNo);
     }).then(()=>{
       // push permit ขึ้น Firebase
       fbSetDoc('permits', permitId, {...permitData, updatedAt:new Date().toISOString()});
@@ -4770,9 +4810,8 @@ function submitUseCar(skipGate){
     }).catch(err=>{
       console.error('Transaction error:', err);
       // fallback: ใช้ local counter
-      const _maxExisting = (db.permits||[]).reduce((m,p)=>Math.max(m,p.permitNo||0),0);
-      permitData.permitNo = Math.max(db.lastPermitNo||0, _maxExisting) + 1;
-      db.lastPermitNo = permitData.permitNo;
+      permitData.permitNo = _nextPermitNo(_yy,{});
+      _applyPermitCounter(_yy,permitData.permitNo);
       db.permits = db.permits||[];
       db.permits.unshift(permitData);
       const _ts=new Date().toISOString(); db._lastSync=_ts;
@@ -4791,9 +4830,8 @@ function submitUseCar(skipGate){
     });
   } else {
     // Firebase ไม่พร้อม ใช้ local counter
-    const _maxExisting = (db.permits||[]).reduce((m,p)=>Math.max(m,p.permitNo||0),0);
-    permitData.permitNo = Math.max(db.lastPermitNo||0, _maxExisting) + 1;
-    db.lastPermitNo = permitData.permitNo;
+    permitData.permitNo = _nextPermitNo(_yy,{});
+    _applyPermitCounter(_yy,permitData.permitNo);
     db.permits = db.permits||[];
     db.permits.unshift(permitData);
     const _ts=new Date().toISOString(); db._lastSync=_ts;
@@ -4837,25 +4875,25 @@ function initBillReceived(){
 
 function assignPermitNumbers(){
   const sorted = (db.permits||[]).slice().sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
-  let changed = false;
-  let maxNo = Math.max(db.lastPermitNo||0, sorted.reduce((max,p)=>Math.max(max, p.permitNo||0), 0));
+  let assigned = 0;
   sorted.forEach(p=>{
     if(!p.permitNo){
-      maxNo++;
-      p.permitNo = maxNo;
-      changed = true;
+      const yy=permitYearOf(p);
+      p.permitYear=yy;
+      p.permitNo=_nextPermitNo(yy,{});
+      _applyPermitCounter(yy,p.permitNo);
+      assigned++;
       // push permit นี้ขึ้น Firebase ทันที
       if(_fbReady) fbSetDoc('permits', p.id, p);
     }
   });
-  if(changed || maxNo > (db.lastPermitNo||0)){
-    db.lastPermitNo = maxNo;
+  if(assigned>0){
     try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
-    // push lastPermitNo ขึ้น Firebase ผ่าน config/app
-    if(_fbReady) fbSetDoc('config','app',{fuelPrice:db.fuelPrice||0, adminPass:db.adminPass, staffPins:db.staffPins||{}, lastPermitNo:maxNo, updatedAt:new Date().toISOString()});
+    // push ตัวนับขึ้น Firebase ผ่าน config/app
+    if(_fbReady) fbSetDoc('config','app',{fuelPrice:db.fuelPrice||0, adminPass:db.adminPass, staffPins:db.staffPins||{}, lastPermitNo:db.lastPermitNo||0, permitNoByYear:db.permitNoByYear||{}, updatedAt:new Date().toISOString()});
     renderPermitList();
     renderUcPermitList();
-    alert('✅ กำหนดเลขที่ใบ PM เรียบร้อย ทั้งหมด '+maxNo+' ใบ');
+    alert('✅ กำหนดเลขที่ใบ PM เรียบร้อย '+assigned+' ใบ');
   } else {
     alert('ทุกใบมีเลขที่แล้ว ไม่ต้องทำอะไรเพิ่ม');
   }
@@ -4869,7 +4907,7 @@ function openBillModal(permitId){
   const p = db.permits.find(x=>x.id===permitId);
   if(!p) return;
   document.getElementById('bill-modal-info').innerHTML =
-    `ใบที่ <b>${p.permitNo||'-'}</b> | ${p.name} | 📅 ${p.date}<br>⛽ ขอเบิก <b>${Number(p.fuel).toLocaleString('th-TH')} บาท</b>`;
+    `ใบที่ <b>${fmtPermitNo(p)}</b> | ${p.name} | 📅 ${p.date}<br>⛽ ขอเบิก <b>${Number(p.fuel).toLocaleString('th-TH')} บาท</b>`;
   document.getElementById('bill-actual-amount').value = p.fuel || '';
   document.getElementById('bill-receipt-no').value = '';
   document.getElementById('bill-modal-err').style.display = 'none';
@@ -4923,7 +4961,7 @@ function renderAdminBillPendingList(){
     const urgent = daysSince >= 3;
     return `<div class="staff-item" style="flex-wrap:wrap;gap:6px;${urgent?'background:#fef2f2;border:1px solid var(--danger);border-radius:8px;padding:8px 10px;':''}">
       <div style="flex:1;font-size:13px;min-width:200px">
-        <span style="font-weight:600">ใบที่ ${p.permitNo||'-'}</span>
+        <span style="font-weight:600">ใบที่ ${fmtPermitNo(p)}</span>
         <span style="color:var(--g600)"> | ${p.name} | ใช้วันที่ ${p.date}${fmtKeyed(p)?' | '+fmtKeyed(p):''}</span>
         <div style="font-size:12px;color:var(--g600)">⛽ ${Number(p.fuel).toLocaleString('th-TH')} บาท | 📍 ${p.location}</div>
         ${urgent?`<div style="font-size:12px;color:var(--danger);font-weight:600">⚠️ ค้างมา ${daysSince} วัน</div>`:''}
@@ -4941,7 +4979,7 @@ function renderUcPermitList(){
   let myPermits=(db.permits||[]);
   if(kw){
     myPermits = myPermits.filter(p=>{
-      const noMatch = p.permitNo ? String(p.permitNo).includes(kw) : false;
+      const noMatch = permitNoMatch(p,kw);
       const nameMatch = (p.name||'').toLowerCase().includes(kw);
       return noMatch || nameMatch;
     });
@@ -4956,13 +4994,13 @@ function renderUcPermitList(){
     const stColor=p.status==='approved'?'var(--success)':p.status==='rejected'?'var(--danger)':'var(--warning)';
     const stLabel=p.status==='approved'?'✅ อนุมัติแล้ว':p.status==='rejected'?'❌ ไม่อนุมัติ':'⏳ รออนุมัติ';
     const link=location.origin+location.pathname+'?approve='+p.id;
-    const permitNoLabel = p.permitNo ? `<span style="font-size:11px;background:var(--g200);color:var(--g600);padding:1px 7px;border-radius:10px;margin-right:6px">ใบที่ ${p.permitNo}</span>` : '';
+    const permitNoLabel = p.permitNo ? `<span style="font-size:11px;background:var(--g200);color:var(--g600);padding:1px 7px;border-radius:10px;margin-right:6px">ใบที่ ${fmtPermitNo(p)}</span>` : '';
     const billBadge = (p.billReceived===false||((p.billReceived===undefined||p.billReceived===null)&&Number(p.fuel)>0))&&p.status==='approved'
       ? `<span style="font-size:11px;background:#fef3e2;color:var(--warning);padding:1px 7px;border-radius:10px;margin-left:4px">⚠️ รอบิล</span>`
       : p.billReceived===true && p.billNoFuel
-        ? `<span style="font-size:11px;background:#f3f4f6;color:var(--g500);padding:1px 7px;border-radius:10px;margin-left:4px">❌ ไม่ได้เติม</span>`
+        ? `<span style="font-size:11px;background:#f3f4f6;color:var(--g500);padding:1px 7px;border-radius:10px;margin-left:4px">❌ ไม่ได้เติม${p.billReceivedAt?' · 🕒 '+fmt(p.billReceivedAt):''}</span>`
         : p.billReceived===true
-          ? `<span style="font-size:11px;background:var(--success-light);color:var(--success);padding:1px 7px;border-radius:10px;margin-left:4px">✅ รับบิล${p.billActualAmount!=null?' ฿'+Number(p.billActualAmount).toLocaleString('th-TH'):''}${p.billReceiptNo?' #'+p.billReceiptNo:''}</span>`
+          ? `<span style="font-size:11px;background:var(--success-light);color:var(--success);padding:1px 7px;border-radius:10px;margin-left:4px">✅ รับบิล${p.billActualAmount!=null?' ฿'+Number(p.billActualAmount).toLocaleString('th-TH'):''}${p.billReceiptNo?' #'+p.billReceiptNo:''}${p.billReceivedAt?' · 🕒 '+fmt(p.billReceivedAt):''}</span>`
           : '';
     return `<div class="card" style="border-left:4px solid ${stColor};margin-bottom:12px" data-permit-id="${p.id}">
       <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap">
@@ -5543,12 +5581,12 @@ function _getItemKey(item){
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, fuelCards, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit} = item;
+    billReceived, billReceivedAt, permitNo, permitYear, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit} = item;
   return JSON.stringify({id, status, returnStep, mileageIn, mileageOut, mileage, returnedBy,
     fueled, actualAmount, invTrace, noFuelReason, valueBeforeDeduct, valueAfterDeduct,
     managerSig, empSig, approvedAt, name, startDt, endDt, dest, reason, carId,
     fcId, fuelAmount, active, plate, value, pin, createdAt, _memoData,
-    billReceived, billReceivedAt, permitNo, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit});
+    billReceived, billReceivedAt, permitNo, permitYear, inService, accident, testDrive, branch, bodyShop, svcCenter, code, accidents, maint, fromPermit});
 }
 
 function _getChanged(newItems, colName, idField='id'){
@@ -5625,7 +5663,7 @@ function _pushToFirebase(){
   // config เฉพาะถ้า adminPass หรือ fuelPrice เปลี่ยน
   const configStr = JSON.stringify({fuelPrice:db.fuelPrice||0, adminPass:db.adminPass});
   if(configStr !== _lastPushed['config']){
-    ops.push(fbSetDoc('config','app',{fuelPrice:db.fuelPrice||0, adminPass:db.adminPass, staffPins:db.staffPins||{}, lastPermitNo:db.lastPermitNo||0, updatedAt:new Date().toISOString()}));
+    ops.push(fbSetDoc('config','app',{fuelPrice:db.fuelPrice||0, adminPass:db.adminPass, staffPins:db.staffPins||{}, lastPermitNo:db.lastPermitNo||0, permitNoByYear:db.permitNoByYear||{}, updatedAt:new Date().toISOString()}));
     _lastPushed['config'] = configStr;
   }
 
@@ -6627,7 +6665,7 @@ function saveFuelPrice(){
   const _ts=new Date().toISOString(); db._lastSync=_ts;
   try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
   // sync fuelPrice ขึ้น Firebase
-  fbSetDoc('config','app',{fuelPrice:db.fuelPrice, adminPass:db.adminPass, staffPins:db.staffPins||{}, lastPermitNo:db.lastPermitNo||0, updatedAt:_ts});
+  fbSetDoc('config','app',{fuelPrice:db.fuelPrice, adminPass:db.adminPass, staffPins:db.staffPins||{}, lastPermitNo:db.lastPermitNo||0, permitNoByYear:db.permitNoByYear||{}, updatedAt:_ts});
   updateFuelPriceDisplay();
   alert('✅ บันทึกราคาน้ำมัน ฿'+Number(val).toFixed(2)+'/ลิตร แล้ว');
 }
@@ -7919,9 +7957,10 @@ function submitPermitForm(skipGate){
   errEl.textContent='⏳ กำลังบันทึก...';
   errEl.style.background='var(--warning-light)';errEl.style.color='var(--warning)';errEl.style.display='flex';
 
+  const _yy2=_permitYY(); permitData2.permitYear=_yy2;
   const doSavePermit2 = (permitNo)=>{
     permitData2.permitNo = permitNo;
-    db.lastPermitNo = permitNo;
+    _applyPermitCounter(_yy2,permitNo);
     fbSetDoc('permits', permitId2, {...permitData2, updatedAt:new Date().toISOString()});
     db.permits = db.permits||[];
     db.permits.unshift(permitData2);
@@ -7945,18 +7984,18 @@ function submitPermitForm(skipGate){
     const configRef2 = _fbDb.collection('config').doc('app');
     _fbDb.runTransaction(async tx=>{
       const snap = await tx.get(configRef2);
-      const currentNo2 = snap.exists ? (snap.data().lastPermitNo||0) : 0;
-      const newNo2 = Math.max(currentNo2, (db.permits||[]).reduce((m,p)=>Math.max(m,p.permitNo||0),0)) + 1;
-      tx.set(configRef2, {lastPermitNo: newNo2, updatedAt: new Date().toISOString()}, {merge:true});
+      const cfg2 = snap.exists ? snap.data() : {};
+      const newNo2 = _nextPermitNo(_yy2, cfg2);
+      const upd2 = {permitNoByYear:{[_yy2]:newNo2}, updatedAt:new Date().toISOString()};
+      if(_yy2===PERMIT_LEGACY_YY) upd2.lastPermitNo = newNo2;
+      tx.set(configRef2, upd2, {merge:true});
       return newNo2;
     }).then(newNo2=>doSavePermit2(newNo2))
       .catch(()=>{
-        const fallback = Math.max(db.lastPermitNo||0, (db.permits||[]).reduce((m,p)=>Math.max(m,p.permitNo||0),0)) + 1;
-        doSavePermit2(fallback);
+        doSavePermit2(_nextPermitNo(_yy2,{}));
       });
   } else {
-    const fallback = Math.max(db.lastPermitNo||0, (db.permits||[]).reduce((m,p)=>Math.max(m,p.permitNo||0),0)) + 1;
-    doSavePermit2(fallback);
+    doSavePermit2(_nextPermitNo(_yy2,{}));
   }
 }
 
@@ -7968,7 +8007,7 @@ function renderPermitList(){
   let permits = (db.permits||[]);
   if(kw){
     permits = permits.filter(p=>{
-      const noMatch = p.permitNo ? String(p.permitNo).includes(kw) : false;
+      const noMatch = permitNoMatch(p,kw);
       const nameMatch = (p.name||'').toLowerCase().includes(kw);
       return noMatch || nameMatch;
     });
@@ -7983,13 +8022,13 @@ function renderPermitList(){
     const stColor=p.status==='approved'?'var(--success)':p.status==='rejected'?'var(--danger)':'var(--warning)';
     const stLabel=p.status==='approved'?'✅ อนุมัติแล้ว':p.status==='rejected'?'❌ ไม่อนุมัติ':'⏳ รออนุมัติ';
     const link=location.origin+location.pathname+'?approve='+p.id;
-    const permitNoLabel = p.permitNo ? `<span style="font-size:11px;background:var(--g200);color:var(--g600);padding:1px 7px;border-radius:10px;margin-right:6px">ใบที่ ${p.permitNo}</span>` : '';
+    const permitNoLabel = p.permitNo ? `<span style="font-size:11px;background:var(--g200);color:var(--g600);padding:1px 7px;border-radius:10px;margin-right:6px">ใบที่ ${fmtPermitNo(p)}</span>` : '';
     const billBadge = (p.billReceived===false||((p.billReceived===undefined||p.billReceived===null)&&Number(p.fuel)>0))&&p.status==='approved'
       ? `<span style="font-size:11px;background:#fef3e2;color:var(--warning);padding:1px 7px;border-radius:10px;margin-left:4px">⚠️ รอบิล</span>`
       : p.billReceived===true && p.billNoFuel
-        ? `<span style="font-size:11px;background:#f3f4f6;color:var(--g500);padding:1px 7px;border-radius:10px;margin-left:4px">❌ ไม่ได้เติม</span>`
+        ? `<span style="font-size:11px;background:#f3f4f6;color:var(--g500);padding:1px 7px;border-radius:10px;margin-left:4px">❌ ไม่ได้เติม${p.billReceivedAt?' · 🕒 '+fmt(p.billReceivedAt):''}</span>`
         : p.billReceived===true
-          ? `<span style="font-size:11px;background:var(--success-light);color:var(--success);padding:1px 7px;border-radius:10px;margin-left:4px">✅ รับบิล${p.billActualAmount!=null?' ฿'+Number(p.billActualAmount).toLocaleString('th-TH'):''}${p.billReceiptNo?' #'+p.billReceiptNo:''}</span>`
+          ? `<span style="font-size:11px;background:var(--success-light);color:var(--success);padding:1px 7px;border-radius:10px;margin-left:4px">✅ รับบิล${p.billActualAmount!=null?' ฿'+Number(p.billActualAmount).toLocaleString('th-TH'):''}${p.billReceiptNo?' #'+p.billReceiptNo:''}${p.billReceivedAt?' · 🕒 '+fmt(p.billReceivedAt):''}</span>`
           : '';
     return `<div class="card" style="border-left:4px solid ${stColor};margin-bottom:12px" data-permit-id="${p.id}">
       <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap">
@@ -8019,7 +8058,7 @@ function adminEditPermitFuel(permitId){
   const p = db.permits.find(x=>x.id===permitId);
   if(!p) return;
   const newFuel = prompt(
-    `แก้ไขยอดน้ำมันของ ${p.name} (ใบที่ ${p.permitNo||'-'})\nยอดปัจจุบัน: ${p.fuel} บาท\n\nกรอกยอดใหม่:`,
+    `แก้ไขยอดน้ำมันของ ${p.name} (ใบที่ ${fmtPermitNo(p)})\nยอดปัจจุบัน: ${p.fuel} บาท\n\nกรอกยอดใหม่:`,
     p.fuel||'0'
   );
   if(newFuel === null) return;
@@ -8128,9 +8167,9 @@ async function loadPermitArchive(){
     listEl.innerHTML = filtered.map(p=>{
       const archivedDate = p.archivedAt ? new Date(p.archivedAt).toLocaleString('th-TH') : '-';
       const billBadge = p.billReceived===true && p.billNoFuel
-        ? `<span style="font-size:11px;background:#f3f4f6;color:var(--g500);padding:1px 7px;border-radius:10px;margin-left:4px">❌ ไม่ได้เติม</span>`
+        ? `<span style="font-size:11px;background:#f3f4f6;color:var(--g500);padding:1px 7px;border-radius:10px;margin-left:4px">❌ ไม่ได้เติม${p.billReceivedAt?' · 🕒 '+fmt(p.billReceivedAt):''}</span>`
         : p.billReceived===true
-          ? `<span style="font-size:11px;background:var(--success-light);color:var(--success);padding:1px 7px;border-radius:10px;margin-left:4px">✅ รับบิล${p.billActualAmount!=null?' ฿'+Number(p.billActualAmount).toLocaleString('th-TH'):''}${p.billReceiptNo?' #'+p.billReceiptNo:''}</span>`
+          ? `<span style="font-size:11px;background:var(--success-light);color:var(--success);padding:1px 7px;border-radius:10px;margin-left:4px">✅ รับบิล${p.billActualAmount!=null?' ฿'+Number(p.billActualAmount).toLocaleString('th-TH'):''}${p.billReceiptNo?' #'+p.billReceiptNo:''}${p.billReceivedAt?' · 🕒 '+fmt(p.billReceivedAt):''}</span>`
           : p.billReceived===false && Number(p.fuel)>0
             ? `<span style="font-size:11px;background:#fef3e2;color:var(--warning);padding:1px 7px;border-radius:10px;margin-left:4px">⚠️ รอบิล</span>`
             : '';
@@ -9026,7 +9065,7 @@ function renderPrintPage(p, guardSig){
     : '';
   const form = (footer) =>
     '<div id="print-card" style="background:#fff;width:210mm;padding:14mm 18mm;font-family:Sarabun,sans-serif;font-size:12pt;box-sizing:border-box;border:1px solid #ddd;margin:0 auto">'
-    +'<div style="display:flex;justify-content:space-between;font-size:9pt;color:#555;margin-bottom:2mm"><span>HR-F001</span><span>เลขที่ใบ: <b style="color:#333">'+(p.permitNo||'-')+'</b></span></div>'
+    +'<div style="display:flex;justify-content:space-between;font-size:9pt;color:#555;margin-bottom:2mm"><span>HR-F001</span><span>เลขที่ใบ: <b style="color:#333">'+(fmtPermitNo(p))+'</b></span></div>'
     +'<div style="display:flex;align-items:center;margin-bottom:3mm;gap:10px">'
     +'<img src="'+logoSrc+'" style="height:50px;flex-shrink:0">'
     +'<div style="flex:1;text-align:center;font-size:14pt;font-weight:700;line-height:1.3">แบบฟอร์มขออนุมัติออกนอกสถานที่และเบิกน้ำมัน</div>'
