@@ -1217,7 +1217,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261219-007'; // Force reload version
+const APP_VERSION = '20261219-008'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -4343,6 +4343,13 @@ async function exportCarUsageReport(){
   XLSX.writeFile(wb, `รายงานการใช้รถ_${fromVal}_${toVal}.xlsx`);
 }
 
+// ชื่อชีต Excel ต้องไม่ซ้ำ (ไม่สนตัวพิมพ์) และยาวไม่เกิน 31 ตัวอักษร — ถ้าซ้ำต่อ (2),(3)...
+function uniqueSheetName(wb, name){
+  const used=new Set((wb&&wb.SheetNames||[]).map(n=>String(n).toLowerCase()));
+  let base=String(name||'Sheet').slice(0,31), cand=base, i=2;
+  while(used.has(cand.toLowerCase())){ const suf=' ('+i+')'; cand=base.slice(0,31-suf.length)+suf; i++; }
+  return cand;
+}
 async function exportFuelReport(){
   if(!(await requireXLSX())) return;
   const fromEl = document.getElementById('fuel-report-from');
@@ -4502,7 +4509,7 @@ async function exportFuelReport(){
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws['!cols'] = [{wch:12},{wch:12},{wch:20},{wch:16},{wch:18},{wch:22},{wch:22},{wch:22},{wch:16},{wch:14},{wch:14},{wch:14},{wch:14},{wch:20},{wch:18},{wch:18},{wch:34},{wch:26}];
     const safeName = dept.replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31) || 'แผนก';
-    XLSX.utils.book_append_sheet(wb, ws, safeName);
+    XLSX.utils.book_append_sheet(wb, ws, uniqueSheetName(wb, safeName));
   });
 
   // แยก permit รถ vs การ์ดน้ำมัน
@@ -7205,7 +7212,7 @@ async function exportCardReport(){
     const ws=XLSX.utils.aoa_to_sheet(rows);
     ws['!cols']=[{wch:20},{wch:18},{wch:18},{wch:22},{wch:16},{wch:12},{wch:20},{wch:12},{wch:15}];
     const safeName=fc.name.replace(/[\\/\?\*\[\]:]/g,'').slice(0,31)||'การ์ด';
-    XLSX.utils.book_append_sheet(wb,ws,safeName);
+    XLSX.utils.book_append_sheet(wb,ws,uniqueSheetName(wb,safeName));
   });
 
   const filename=`รายงานการ์ดน้ำมัน_${fromVal}_ถึง_${toVal}.xlsx`;
