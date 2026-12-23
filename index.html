@@ -1217,7 +1217,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261219-008'; // Force reload version
+const APP_VERSION = '20261223-001'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -1567,11 +1567,12 @@ function startRealtimeSync(){
         // ใช้ changedIds จาก lastUpdate ถ้ามี กัน pull ทั้ง collection
         _accumulateIds(data?.changedIds);
         _smartPull(prevTs);
+        _catchUpChanged('poll');   // ถึงขั้น poll แปลว่า listener ไม่ได้รับ — อาจพลาดหลายรอบ
       }
       _recheckPendingPermits(false);   // ตัวสำรอง: ใบรออนุมัติที่ตกหล่น
     }catch(e){}
   }, 30000);
-  window.addEventListener('online', ()=>{ setTimeout(()=>{ _smartPull(_lastServerTs); _recheckPendingPermits(true); }, 1200); });
+  window.addEventListener('online', ()=>{ setTimeout(()=>{ _smartPull(_lastServerTs); _catchUpChanged('online'); _recheckPendingPermits(true); }, 1200); });
 }
 
 // ---- ใบ PM: merge ตัวล่าสุดจากระบบกลางเข้าเครื่อง (ใช้โดย pending watcher / recheck) ----
@@ -1702,6 +1703,28 @@ async function _sweepZombies(){
   }
   if(n) console.log('🧹 ล้างใบที่ลบแล้วแต่ตกค้างบนระบบกลาง '+n+' รายการ');
   return n;
+}
+
+// ดึง "เฉพาะรายการที่เปลี่ยน" ที่อาจพลาดไป (เครื่องอยู่พื้นหลัง/หลุดเน็ต/พลาดการแจ้งเตือน)
+// ใช้ updatedAt > เวลาที่ซิงค์สำเร็จล่าสุด (ลบ 2 นาทีกันนาฬิกาเพี้ยน) — อ่านเท่าจำนวนเอกสารที่เปลี่ยนจริง
+let _lastSyncedMs = 0;
+let _catchUpBusy = false;
+async function _catchUpChanged(reason){
+  if(!_fbReady || _catchUpBusy || !_lastSyncedMs) return;
+  _catchUpBusy = true;
+  try{
+    const since = new Date(_lastSyncedMs - 120000).toISOString();
+    const cols = ['bookings','permits','fuelCardBookings'];
+    const snaps = await Promise.all(cols.map(c=>_fbDb.collection(c).where('updatedAt','>',since).get()));
+    const found = {};
+    snaps.forEach((sn,i)=>{ const ids=sn.docs.map(d=>d.id); if(ids.length) found[cols[i]]=ids; });
+    if(Object.keys(found).length){
+      console.log('🔄 catch-up ('+reason+'):', JSON.stringify(Object.fromEntries(Object.entries(found).map(([k,v])=>[k,v.length]))));
+      _accumulateIds(found);
+      _smartPull(_lastServerTs);
+    }
+  }catch(e){ console.warn('catch-up failed', e); }
+  finally{ _catchUpBusy = false; }
 }
 
 async function _smartPull(sinceTs){
@@ -1839,7 +1862,10 @@ async function _smartPull(sinceTs){
       // Incremental pull — merge local + Firebase
       const localBkMap = {};
       (db.bookings||[]).forEach(b=>{ localBkMap[b.id]=b; });
-      fbBookings.forEach(b=>{ if(!_isRecentlyPushed(b.id) && !_isPendingPush('bookings',b.id)) localBkMap[b.id]=b; });
+      const _skipBk=[];
+      fbBookings.forEach(b=>{ if(!_isRecentlyPushed(b.id) && !_isPendingPush('bookings',b.id)) localBkMap[b.id]=b; else if(!_isPendingPush('bookings',b.id)) _skipBk.push(b.id); });
+      // ข้ามเพราะเพิ่ง push เอง (5 วิ) → ดึงซ้ำหลังพ้นช่วงนั้น กันค้างเป็นสถานะเก่า (เช่น ยกเลิกแล้วอีกเครื่องยังเห็นรอใช้งาน)
+      if(_skipBk.length){ _accumulateIds({bookings:_skipBk}); setTimeout(()=>_smartPull(_lastServerTs), 6000); }
       db.bookings = Object.values(localBkMap)
         .filter(b=>!deletedBookings.has(b.id))
         .sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
@@ -1920,6 +1946,7 @@ async function _smartPull(sinceTs){
     if(adminLoggedIn){ renderSettings(); renderAdminBookingList(); }
     _perfMark('แสดงข้อมูลล่าสุดบนหน้าจอเสร็จ ('+(doFull?'ดึงทั้งหมด':'ดึงเฉพาะที่เปลี่ยน')+')');
     _pullRetries = 0;
+    _lastSyncedMs = now;
     if(doFull){ try{ _sweepZombies(); }catch(e){} }
     if(doFull && !window._pmAutoDelScheduled){ window._pmAutoDelScheduled = true; setTimeout(()=>{ try{ maybeAutoDeletePermits(); }catch(e){ console.warn('permit auto-delete failed', e); } try{ maybeCleanupOldBookings(); }catch(e){ console.warn('booking cleanup failed', e); } }, 2500); }
   } catch(e){
@@ -7788,7 +7815,7 @@ document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState==='visible'){
     clearTimeout(_visibilityPullTimer);
     // ส่ง _lastServerTs เพื่อให้เป็น incremental pull เสมอ ไม่ตก full pull
-    _visibilityPullTimer = setTimeout(()=>{ _smartPull(_lastServerTs); _recheckPendingPermits(true); }, 1500);
+    _visibilityPullTimer = setTimeout(()=>{ _smartPull(_lastServerTs); _catchUpChanged('resume'); _recheckPendingPermits(true); }, 1500);
   }
 });
 // focus debounce 30 วิ — กัน trigger ทุกครั้งที่คลิก
@@ -7799,7 +7826,7 @@ window.addEventListener('focus', ()=>{
   if(now - _lastFocusPull < 30000) return;
   _lastFocusPull = now;
   clearTimeout(_focusPullTimer);
-  _focusPullTimer = setTimeout(()=>{ _smartPull(_lastServerTs); _recheckPendingPermits(true); }, 1500);
+  _focusPullTimer = setTimeout(()=>{ _smartPull(_lastServerTs); _catchUpChanged('focus'); _recheckPendingPermits(true); }, 1500);
 });
 setTimeout(maybeRunCleanup, 3000);
 
