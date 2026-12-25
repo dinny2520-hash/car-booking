@@ -1217,7 +1217,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261223-001'; // Force reload version
+const APP_VERSION = '20261225-002'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -8647,6 +8647,7 @@ function openMoveMemoModal(p){
   document.getElementById('mm-chassis').value = '';
   document.getElementById('mm-branch').value = p.location || '';
   document.getElementById('mm-downpayment').value = '';
+  document.getElementById('mm-dp-unpaid').checked = true;
   document.getElementById('mm-manager').value = '';
   document.getElementById('mm-manager-title').value = '';
   document.getElementById('mm-err').style.display = 'none';
@@ -8664,16 +8665,20 @@ function printMoveMemo(){
   const deliveryDate = document.getElementById('mm-delivery-date').value;
   const branch = document.getElementById('mm-branch').value.trim();
   const downpayment = document.getElementById('mm-downpayment').value.trim();
+  const dpPaid = document.getElementById('mm-dp-paid').checked;
   const manager = document.getElementById('mm-manager').value.trim();
   const managerTitle = document.getElementById('mm-manager-title').value.trim();
   const errEl = document.getElementById('mm-err');
   if(!customer||!model||!deliveryDate||!branch||!manager){
     errEl.textContent='กรุณากรอกข้อมูลให้ครบ';errEl.style.display='flex';return;
   }
+  if(dpPaid && !(Number(downpayment)>0)){
+    errEl.textContent='เลือก "จ่ายเงินดาวน์แล้ว" กรุณากรอกจำนวนเงินดาวน์';errEl.style.display='flex';return;
+  }
   errEl.style.display='none';
   closeModal('modal-move-memo');
 
-  p._moveMemoData = { customer, model, color, engine, chassis, deliveryDate, branch, downpayment, manager, managerTitle };
+  p._moveMemoData = { customer, model, color, engine, chassis, deliveryDate, branch, downpayment, dpPaid, manager, managerTitle };
   try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
   if(_fbReady) fbSetDoc('permits', p.id, p);
   syncNow();
@@ -8683,7 +8688,7 @@ function printMoveMemo(){
   const cache = getSigCache();
   const gmSig = cache[gmKey] || null;
 
-  _renderMoveMemoPage(p, { customer, model, color, engine, chassis, deliveryDate, branch, downpayment, manager, managerTitle, mgrSig, gmSig });
+  _renderMoveMemoPage(p, { customer, model, color, engine, chassis, deliveryDate, branch, downpayment, dpPaid, manager, managerTitle, mgrSig, gmSig });
 }
 
 function _renderMoveMemoPage(p, d){
@@ -8711,16 +8716,22 @@ function _renderMoveMemoPage(p, d){
   const dpText = d.downpayment && Number(d.downpayment) > 0
     ? `จำนวน ${Number(d.downpayment).toLocaleString('th-TH')} บาท`
     : '....';
+  // ใบเก่าไม่มี dpPaid → ถือว่ายังไม่จ่าย (ข้อความเดิม)
+  const dpPaid = !!d.dpPaid;
+  const subjectSuffix = dpPaid ? '(กรณีชำระเงินดาวน์แล้ว)' : '(กรณียังไม่ชำระเงินดาวน์)';
+  const dpClause = dpPaid
+    ? `และลูกค้าได้ชำระเงินดาวน์แล้ว ${dpText}`
+    : `และลูกค้าสะดวกชำระเงินดาวน์${dpText}ในวันรับรถ โดยขอดูตัวรถก่อน ในวันส่งมอบ`;
 
   const memoHtml = `
 <div style="background:#fff;width:210mm;padding:16mm 20mm;font-family:Sarabun,sans-serif;font-size:13pt;box-sizing:border-box;border:1px solid #ddd;margin:0 auto;line-height:1.8">
   <div style="text-align:right;margin-bottom:4mm">วันที่ ${permitDate}</div>
   <div style="margin-bottom:1mm">เรียน ผู้จัดการทั่วไปฝ่ายขายประเภทรถเล็ก</div>
-  <div style="margin-bottom:6mm">เรื่อง <u>เคลื่อนย้ายรถไปส่งมอบ ${d.branch} (กรณียังไม่ชำระเงินดาวน์)</u></div>
+  <div style="margin-bottom:6mm">เรื่อง <u>เคลื่อนย้ายรถไปส่งมอบ ${d.branch} ${subjectSuffix}</u></div>
   <div style="text-indent:15mm;margin-bottom:4mm">
     เนื่องจากลูกค้า ${d.customer} ได้ซื้อรถรุ่น ${modelFull}${engineChassis ? ` ${engineChassis}` : ''}
     มีความประสงค์ให้ทาง SC นำรถไปส่งมอบที่ ${d.branch} ในวันที่ ${fmtDelivery}
-    และลูกค้าสะดวกชำระเงินดาวน์${dpText}ในวันรับรถ โดยขอดูตัวรถก่อน ในวันส่งมอบ
+    ${dpClause}
   </div>
   <div style="text-indent:15mm;margin-bottom:12mm">จึงเรียนมาเพื่อทราบและโปรดพิจารณาอนุมัติ</div>
 
@@ -8859,6 +8870,7 @@ function openFuelMemoModal(p){
   document.getElementById('fm-chassis').value = '';
   document.getElementById('fm-delivery-place').value = p.location || '';
   document.getElementById('fm-downpayment').value = '';
+  document.getElementById('fm-dp-paid').checked = true;
   document.getElementById('fm-manager').value = '';
   document.getElementById('fm-manager-title').value = '';
   document.getElementById('fm-err').style.display = 'none';
@@ -8876,17 +8888,21 @@ function printFuelMemo(){
   const deliveryDate = document.getElementById('fm-delivery-date').value;
   const place = document.getElementById('fm-delivery-place').value.trim();
   const downpayment = document.getElementById('fm-downpayment').value.trim();
+  const dpPaid = document.getElementById('fm-dp-paid').checked;
   const manager = document.getElementById('fm-manager').value.trim();
   const managerTitle = document.getElementById('fm-manager-title').value.trim();
   const errEl = document.getElementById('fm-err');
-  if(!customer||!model||!deliveryDate||!place||!downpayment||!manager){
+  if(!customer||!model||!deliveryDate||!place||!manager){
     errEl.textContent='กรุณากรอกข้อมูลให้ครบ';errEl.style.display='flex';return;
+  }
+  if(dpPaid && !(Number(downpayment)>0)){
+    errEl.textContent='เลือก "จ่ายเงินดาวน์แล้ว" กรุณากรอกจำนวนเงินดาวน์';errEl.style.display='flex';return;
   }
   errEl.style.display='none';
   closeModal('modal-fuel-memo');
 
   // บันทึก memo data ไว้ใน db.permits เพื่อใช้ generate GM link
-  p._memoData = { customer, model, color, engine, chassis, deliveryDate, place, downpayment, manager, managerTitle };
+  p._memoData = { customer, model, color, engine, chassis, deliveryDate, place, downpayment, dpPaid, manager, managerTitle };
   try{localStorage.setItem(DB_KEY,JSON.stringify(db));}catch(e){}
   if(_fbReady) fbSetDoc('permits', p.id, p);
   syncNow();
@@ -8896,13 +8912,17 @@ function printFuelMemo(){
   const cache = getSigCache();
   const gmSig = cache[gmKey] || null;
 
-  _renderFuelMemoPage(p, { customer, model, color, engine, chassis, deliveryDate, place, downpayment, manager, managerTitle, mgrSig, gmSig });
+  _renderFuelMemoPage(p, { customer, model, color, engine, chassis, deliveryDate, place, downpayment, dpPaid, manager, managerTitle, mgrSig, gmSig });
 }
 
 function _renderFuelMemoPage(p, d){
   const fmtDelivery = fmtThaiDate(d.deliveryDate);
   const permitDate = fmtThaiDate(p.date);
-  const dpFormatted = Number(d.downpayment).toLocaleString('th-TH');
+  const dpFormatted = Number(d.downpayment||0).toLocaleString('th-TH');
+  const dpPaid = d.dpPaid !== false;   // ใบเก่า (ไม่มี dpPaid) = จ่ายแล้ว ตามข้อความเดิม
+  const dpClause = dpPaid
+    ? `ลูกค้าได้ทำการชำระเงินดาวน์เรียบร้อยเป็นจำนวน ${dpFormatted} บาท`
+    : `ลูกค้าสะดวกชำระเงินดาวน์${Number(d.downpayment)>0?`จำนวน ${dpFormatted} บาท`:'....'}ในวันรับรถ โดยขอดูตัวรถก่อน ในวันส่งมอบ`;
   const modelFull = d.color ? `${d.model} สี${d.color}` : d.model;
   const engineChassis = [d.engine?`เลขเครื่อง ${d.engine}`:'', d.chassis?`แชสซีส์ ${d.chassis}`:''].filter(Boolean).join(' ');
   const scName = p.name || '';
@@ -8931,7 +8951,7 @@ function _renderFuelMemoPage(p, d){
   <div style="text-indent:15mm;margin-bottom:4mm">
     เนื่องจากลูกค้า ${d.customer} ได้ซื้อรถรุ่น ${modelFull}${engineChassis ? ` ${engineChassis}` : ''}
     มีความประสงค์ให้ทาง SC นำรถไปส่งมอบที่บ้านของลูกค้า ในวันที่ ${fmtDelivery} ที่ ${d.place}
-    เพราะไม่สะดวกเดินทางมารับที่ศูนย์ ลูกค้าได้ทำการชำระเงินดาวน์เรียบร้อยเป็นจำนวน ${dpFormatted} บาท
+    เพราะไม่สะดวกเดินทางมารับที่ศูนย์ ${dpClause}
   </div>
   ${Number(p.fuel) > 0 ? `<div style="text-indent:15mm;margin-bottom:4mm">ดังนั้น จึงขอทำการเบิกค่าน้ำมันรถใหม่ในการเดินทางไปส่งมอบ</div>` : ''}
   <div style="text-indent:15mm;margin-bottom:12mm">จึงเรียนมาเพื่อทราบและโปรดพิจารณาอนุมัติ</div>
@@ -9009,7 +9029,7 @@ function loadApproveGmMemo(permitId){
     <div style="font-size:13px;color:var(--g600);margin-bottom:4px">👥 ลูกค้า: ${d.customer||'-'}</div>
     <div style="font-size:13px;color:var(--g600);margin-bottom:4px">🚗 รุ่น: ${d.model||'-'}${d.color?' สี'+d.color:''}</div>
     <div style="font-size:13px;color:var(--g600);margin-bottom:4px">📅 ส่งมอบ: ${fmtThaiDate(d.deliveryDate)||'-'} ที่ ${d.place||'-'}</div>
-    <div style="font-size:13px;color:var(--g600);margin-bottom:12px">💰 เงินดาวน์: ${Number(d.downpayment||0).toLocaleString('th-TH')} บาท</div>
+    <div style="font-size:13px;color:var(--g600);margin-bottom:12px">💰 เงินดาวน์: ${d.dpPaid===false?'ยังไม่ได้จ่าย'+(Number(d.downpayment)>0?' (จำนวน '+Number(d.downpayment).toLocaleString('th-TH')+' บาท)':''):Number(d.downpayment||0).toLocaleString('th-TH')+' บาท (จ่ายแล้ว)'}</div>
     <div style="font-size:14px;font-weight:600;margin-bottom:8px">ลงลายเซ็น GM อนุมัติ</div>
   </div>`;
 
@@ -9236,8 +9256,14 @@ function renderPrintPage(p, guardSig){
     <div class="form-row"><label>สถานที่ส่งมอบ *</label>
       <input type="text" id="fm-delivery-place" placeholder="เช่น อำเภอแปลงยาว จังหวัดฉะเชิงเทรา">
     </div>
-    <div class="form-row"><label>จำนวนเงินดาวน์ (บาท) *</label>
-      <input type="number" id="fm-downpayment" placeholder="เช่น 47005" inputmode="numeric">
+    <div class="form-row"><label>จำนวนเงินดาวน์ (บาท)</label>
+      <input type="number" id="fm-downpayment" placeholder="เช่น 47005" inputmode="numeric" min="0">
+    </div>
+    <div class="form-row"><label>สถานะเงินดาวน์ *</label>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px">
+        <label style="font-weight:500;cursor:pointer"><input type="radio" name="fm-dp-status" id="fm-dp-paid" value="paid" checked style="width:auto;margin-right:4px">จ่ายเงินดาวน์แล้ว</label>
+        <label style="font-weight:500;cursor:pointer"><input type="radio" name="fm-dp-status" id="fm-dp-unpaid" value="unpaid" style="width:auto;margin-right:4px">ยังไม่ได้จ่ายเงินดาวน์</label>
+      </div>
     </div>
     <div class="form-row"><label>ชื่อผู้จัดการ (อนุมัติ) *</label>
       <input type="text" id="fm-manager" placeholder="เช่น คุณอัมพา ทรงสง่า">
@@ -9256,7 +9282,7 @@ function renderPrintPage(p, guardSig){
 <!-- MODAL: MOVE MEMO (ใบ Memo เคลื่อนย้ายรถ) -->
 <div class="modal-overlay" id="modal-move-memo">
   <div class="modal">
-    <div class="modal-title">🚗 Memo เคลื่อนย้ายรถกรณียังไม่จ่ายเงินดาวน์</div>
+    <div class="modal-title">🚗 Memo เคลื่อนย้ายรถ</div>
     <div style="font-size:13px;color:var(--g600);margin-bottom:12px">กรอกข้อมูลเพิ่มเติมสำหรับใบ Memo เคลื่อนย้ายรถ</div>
     <div class="form-row"><label>ชื่อ-นามสกุล ลูกค้า *</label>
       <input type="text" id="mm-customer" placeholder="เช่น คุณนนทกร รังคะราช">
@@ -9285,6 +9311,12 @@ function renderPrintPage(p, guardSig){
     </div>
     <div class="form-row"><label>จำนวนเงินดาวน์ (บาท)</label>
       <input type="number" id="mm-downpayment" placeholder="เช่น 50000" inputmode="numeric" min="0">
+    </div>
+    <div class="form-row"><label>สถานะเงินดาวน์ *</label>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:14px">
+        <label style="font-weight:500;cursor:pointer"><input type="radio" name="mm-dp-status" id="mm-dp-unpaid" value="unpaid" checked style="width:auto;margin-right:4px">ยังไม่ได้จ่ายเงินดาวน์</label>
+        <label style="font-weight:500;cursor:pointer"><input type="radio" name="mm-dp-status" id="mm-dp-paid" value="paid" style="width:auto;margin-right:4px">จ่ายเงินดาวน์แล้ว</label>
+      </div>
     </div>
     <div class="form-row"><label>ชื่อผู้จัดการ (อนุมัติ) *</label>
       <input type="text" id="mm-manager" placeholder="เช่น คุณอัมพา ทรงสง่า">
