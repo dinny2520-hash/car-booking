@@ -1217,7 +1217,7 @@ tr:hover td{background:var(--g50)}
 </div>
 
 <script>
-const APP_VERSION = '20261225-002'; // Force reload version
+const APP_VERSION = '20261225-003'; // Force reload version
 const DB_KEY = 'cbsys_v2';
 
 // ---- บังคับ reload ถ้าใช้ข้อมูลเก่า (Apps Script) ----
@@ -8746,12 +8746,18 @@ function _renderMoveMemoPage(p, d){
   </div>
 
   <!-- ลายเซ็น ผจก. — ชิดซ้าย -->
-  <div style="text-align:left;margin-bottom:10mm">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10mm">
     <div style="display:inline-block;text-align:center;min-width:60mm">
       ${mgrSigHtml}
       <div>………………………………………………</div>
       <div style="margin-top:2px">${d.manager}</div>
       <div>${d.managerTitle}</div>
+    </div>
+    <!-- ธุรการสาขา — ฝั่งขวา: บนเซ็นสด / ล่างเขียนชื่อบรรจง -->
+    <div style="display:inline-block;text-align:center;min-width:60mm">
+      <div>………………………………………………</div>
+      <div style="margin-top:2px">(……………………………………………)</div>
+      <div>ธุรการสาขา</div>
     </div>
   </div>
 
@@ -8967,12 +8973,18 @@ function _renderFuelMemoPage(p, d){
   </div>
 
   <!-- ลายเซ็น ผจก. — ชิดซ้าย (ดึงจากใบ PM อัตโนมัติ) -->
-  <div style="text-align:left;margin-bottom:10mm">
+  <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10mm">
     <div style="display:inline-block;text-align:center;min-width:60mm">
       ${mgrSigHtml}
       <div>………………………………………………</div>
       <div style="margin-top:2px">${d.manager}</div>
       <div>${d.managerTitle}</div>
+    </div>
+    <!-- ธุรการสาขา — ฝั่งขวา: บนเซ็นสด / ล่างเขียนชื่อบรรจง -->
+    <div style="display:inline-block;text-align:center;min-width:60mm">
+      <div>………………………………………………</div>
+      <div style="margin-top:2px">(……………………………………………)</div>
+      <div>ธุรการสาขา</div>
     </div>
   </div>
 
